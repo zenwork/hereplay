@@ -1,4 +1,4 @@
-.PHONY: help setup web web-build android-build android android-sdk android-avd emulator ios ios-check test
+.PHONY: help setup web web-build web-sync android-build android-playtest android android-sdk android-avd emulator ios ios-check test
 
 ANDROID_HOME ?= $(HOME)/Library/Android/sdk
 export ANDROID_HOME
@@ -11,6 +11,8 @@ ANDROID_IMAGE ?= system-images;android-35;google_apis;arm64-v8a
 # Override GRADLE_JAVA_HOME if JDK 21 is installed elsewhere.
 GRADLE_JAVA_HOME ?= $(or $(shell /usr/libexec/java_home -v 21 2>/dev/null),$(JAVA_HOME))
 GRADLE = JAVA_HOME="$(GRADLE_JAVA_HOME)" ./gradlew
+VERSION_CODE ?= 1
+VERSION_NAME ?= 0.1.0
 
 help:
 	@printf '%s\n' \
@@ -18,10 +20,11 @@ help:
 	  'make web            Start the web development server' \
 	  'make web-build      Type-check and build the web project' \
 	  'make android-build  Build the Android debug APK' \
+	  'make android-playtest  Build and verify a versioned debug-signed APK' \
 	  'make android        Install and start on a connected Android device' \
 	  'make android-sdk    Install SDK packages (licenses prompted interactively)' \
 	  'make android-avd    Create the Hereplay emulator' \
-	  'make emulator       Start the Hereplay emulator' \
+	  'make emulator       Start the emulator and launch Hereplay' \
 	  'make ios            Build and launch the iOS placeholder in Simulator' \
 	  'make ios-check      Compile the shared iOS simulator library' \
 	  'make test           Run shared Kotlin tests'
@@ -35,10 +38,17 @@ web:
 web-build:
 	npm run build --prefix web
 
-android-build:
+web-sync: web-build
+	cd web && npx cap sync android
+
+android-build: web-sync
 	$(GRADLE) :app:assembleDebug
 
-android:
+android-playtest: web-sync
+	$(GRADLE) :app:assembleDebug -PappVersionCode=$(VERSION_CODE) -PappVersionName=$(VERSION_NAME)
+	JAVA_HOME="$(GRADLE_JAVA_HOME)" "$(ANDROID_HOME)/build-tools/35.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk
+
+android: web-sync
 	$(GRADLE) :app:installDebug
 	"$(ADB)" shell am start -n com.hereplay.app/.MainActivity
 
@@ -49,8 +59,8 @@ android-sdk:
 android-avd:
 	JAVA_HOME="$(GRADLE_JAVA_HOME)" "$(AVDMANAGER)" create avd -n "$(AVD_NAME)" -k "$(ANDROID_IMAGE)" -d pixel_2
 
-emulator:
-	"$(EMULATOR)" -avd "$(AVD_NAME)"
+emulator: web-sync
+	ADB="$(ADB)" EMULATOR="$(EMULATOR)" AVD_NAME="$(AVD_NAME)" GRADLE_JAVA_HOME="$(GRADLE_JAVA_HOME)" ./scripts/android-emulator.sh
 
 ios:
 	./scripts/ios-simulator.sh
@@ -59,4 +69,5 @@ ios-check:
 	$(GRADLE) :shared:compileKotlinIosSimulatorArm64
 
 test:
+	npm test --prefix web
 	$(GRADLE) :shared:allTests

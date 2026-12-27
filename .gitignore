@@ -242,3 +242,10 @@ replay_pid*
 local.properties
 *.keystore
 *.jks
+
+# Generated Capacitor sync output
+app/src/main/assets/
+app/src/main/res/xml/config.xml
+app/capacitor.build.gradle
+capacitor.settings.gradle
+capacitor-cordova-android-plugins/
