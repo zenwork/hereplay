@@ -129,6 +129,7 @@ class GameLibraryPlugin : Plugin() {
                         override val title = game.manifest.title
                         override val initialScreens = screens
                         override val usesLobby = true
+                        override val roundScopedActions = game.manifest.roundScopedActions
 
                         override suspend fun move(seat: Int, action: String): List<JSONObject>? =
                             if (runtime.apply(seat, action)) runtime.views() else null

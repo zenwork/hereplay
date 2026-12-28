@@ -1,6 +1,8 @@
 package com.hereplay.session
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.tls.decodeCertificatePem
 import okio.ByteString.Companion.decodeBase64
 import org.json.JSONObject
@@ -117,6 +119,71 @@ class GuestConnectionTest {
             assertFalse(next.toString().contains("button"))
             assertTrue(JSONObject(host.hostState()).getJSONObject("screen").toString().contains("button"))
         } finally {
+            guest.leave()
+            host.stop()
+        }
+    }
+
+    @Test fun simultaneousChoicesSurviveOneInFlightMoveWithoutLeakingValues() = runBlocking {
+        val inFlight = CompletableDeferred<Unit>()
+        val continueMove = CompletableDeferred<Unit>()
+        val game = object : SessionGame {
+            override val title = "Private choice test"
+            override val usesLobby = true
+            override val roundScopedActions = true
+            private val choices = arrayOfNulls<Int>(2)
+            override val initialScreens = views()
+
+            private fun views() = List(2) { seat ->
+                val detail = if (choices.all { it != null }) {
+                    "Reveal: ${choices.joinToString()}"
+                } else if (choices[seat] == null) {
+                    if (choices[1 - seat] == null) "Choose a card" else "The other player submitted"
+                } else "Your choice is locked"
+                val screen = seatMessage(title, seat + 1, detail)
+                if (choices[seat] == null) screen.getJSONArray("components")
+                    .put(JSONObject().put("type", "button").put("label", "Commit")
+                        .put("action", if (seat == 0) "bid-1-3" else "bid-1-5"))
+                screen
+            }
+
+            override suspend fun move(seat: Int, action: String): List<JSONObject>? {
+                check(action == if (seat == 0) "bid-1-3" else "bid-1-5")
+                check(choices[seat] == null)
+                if (seat == 0) {
+                    inFlight.complete(Unit)
+                    continueMove.await()
+                }
+                choices[seat] = if (seat == 0) 3 else 5
+                return views()
+            }
+        }
+        val host = SecureSessionServer(game) {}
+        host.start("127.0.0.1")
+        val events = LinkedBlockingQueue<JSONObject>()
+        val guest = GuestConnection(testInvitation(host.invitation()), null) { events.add(JSONObject(it)) }
+        fun awaitMessage() = checkNotNull(events.poll(5, SECONDS))
+        try {
+            guest.connect()
+            host.approve(awaitMessage().getString("code"))
+            awaitMessage()
+            host.begin()
+            val openingRevision = awaitMessage().getInt("revision")
+            host.act("bid-1-3", openingRevision)
+            withTimeout(5000) { inFlight.await() }
+            guest.action("bid-1-5", openingRevision)
+            // Whether this packet arrives before or after the first move completes,
+            // it was offered at this revision to the guest in the same round.
+            continueMove.complete(Unit)
+            val waiting = awaitMessage().toString()
+            assertTrue(waiting.contains("The other player submitted"))
+            assertFalse(waiting.contains("Reveal:"))
+            val revealed = awaitMessage()
+            assertTrue(revealed.toString().contains("Reveal: 3, 5"))
+            guest.action("bid-1-5", openingRevision)
+            assertEquals(revealed.getInt("revision"), awaitMessage().getInt("revision"))
+        } finally {
+            continueMove.complete(Unit)
             guest.leave()
             host.stop()
         }

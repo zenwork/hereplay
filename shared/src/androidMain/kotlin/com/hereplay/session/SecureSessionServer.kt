@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.tls.HandshakeCertificates
@@ -29,6 +30,7 @@ interface SessionGame {
     val title: String
     val initialScreens: List<JSONObject>
     val usesLobby: Boolean
+    val roundScopedActions: Boolean get() = false
     suspend fun move(seat: Int, action: String): List<JSONObject>?
     suspend fun close() {}
 }
@@ -105,14 +107,17 @@ class SecureSessionServer(
         private val scope = CoroutineScope(work + Dispatchers.Default)
         private var screens = game.initialScreens.also { require(it.size in 2..10) }
         private val playerCount = screens.size
+        private val moves = Channel<Move>(playerCount)
+        private val pendingSeats = mutableSetOf<Int>()
+        private var offers = List(playerCount) { emptyMap<String, Int>() }
         private var accepting = true
         private var started = !game.usesLobby
         private var revision = 0
-        private var moving = false
         private var failed = false
         private var stopped = false
 
         private data class Seat(val credential: String, var socket: WebSocket?)
+        private data class Move(val seat: Int, val action: String, val revision: Int, val socket: WebSocket?)
 
         init {
             val tls = HandshakeCertificates.Builder().heldCertificate(identity).build().sslContext()
@@ -120,6 +125,8 @@ class SecureSessionServer(
             setDaemon(true)
             maxPendingConnections = 16
             connectionLostTimeout = 8
+            updateOffers()
+            scope.launch { for (move in moves) process(move) }
         }
 
         override fun onStart() { ready.complete(Unit) }
@@ -210,54 +217,89 @@ class SecureSessionServer(
             }
         }
 
-        // Admission and revision checks run under the same lock as seat assignment. Game
-        // evaluation runs outside that lock. There is at most one action in flight.
+        // The bounded queue holds at most one move per seat. Recheck each move when it reaches the game.
         private fun submit(seat: Int, action: String, atRevision: Int, socket: WebSocket? = null) {
-            if (stopped || failed) return
-            if (moving || revision != atRevision || !started || (game.usesLobby && !allPlayersConnected()) ||
-                !allowed(screens[seat], action)) {
-                if (socket != null) sendScreen(socket, seat) else publish()
+            val move = Move(seat, action, atRevision, socket)
+            if (!canApply(move) || seat in pendingSeats || (!game.roundScopedActions && pendingSeats.isNotEmpty())) {
+                refreshPlayer(move)
                 return
             }
-            moving = true
-            scope.launch {
-                try {
-                    val updated = game.move(seat, action)
-                    synchronized(this@Session) {
-                        if (stopped) return@synchronized
-                        moving = false
-                        if (updated == null) {
-                            if (socket != null) sendScreen(socket, seat) else publish()
-                        } else {
-                            check(updated.size == playerCount)
-                            screens = updated
-                            revise()
-                        }
-                    }
-                } catch (_: TimeoutCancellationException) {
-                    failGame()
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (_: Exception) {
-                    failGame()
-                }
+            pendingSeats.add(seat)
+            if (moves.trySend(move).isFailure) {
+                pendingSeats.remove(seat)
+                refreshPlayer(move)
             }
         }
 
-        @Synchronized private fun failGame() {
+        private suspend fun process(move: Move) {
+            synchronized(this) {
+                if (!canApply(move)) {
+                    pendingSeats.remove(move.seat)
+                    refreshPlayer(move)
+                    return
+                }
+            }
+            try {
+                val updated = game.move(move.seat, move.action)
+                synchronized(this) {
+                    pendingSeats.remove(move.seat)
+                    if (stopped) return
+                    if (updated == null) refreshPlayer(move)
+                    else {
+                        check(updated.size == playerCount)
+                        screens = updated
+                        revise()
+                    }
+                }
+            } catch (_: TimeoutCancellationException) {
+                failGame(move.seat)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                failGame(move.seat)
+            }
+        }
+
+        private fun canApply(move: Move): Boolean {
+            if (stopped || failed || !started || (game.usesLobby && !allPlayersConnected()) ||
+                move.revision > revision || !assigned(move)) return false
+            val firstOffered = offers[move.seat][move.action] ?: return false
+            return move.revision >= if (game.roundScopedActions) firstOffered else revision
+        }
+
+        private fun assigned(move: Move): Boolean =
+            if (move.socket == null) move.seat == 0 else seats[move.seat]?.socket === move.socket && move.socket.isOpen
+
+        private fun refreshPlayer(move: Move) {
+            if (stopped || !assigned(move)) return
+            if (move.socket == null) publish() else sendScreen(move.socket, move.seat)
+        }
+
+        @Synchronized private fun failGame(seat: Int) {
+            pendingSeats.remove(seat)
             if (stopped) return
-            moving = false
             failed = true
             accepting = false
             revise()
         }
 
-        private fun allowed(screen: JSONObject, action: String): Boolean {
-            if (action.isEmpty()) return false
-            val components = screen.getJSONArray("components")
-            return (0 until components.length()).any {
-                val item = components.getJSONObject(it)
-                item.optString("type") == "button" && item.optString("action") == action
+        private fun updateOffers() {
+            if (failed || !started || (game.usesLobby && !allPlayersConnected())) {
+                offers = List(playerCount) { emptyMap() }
+                return
+            }
+            offers = screens.mapIndexed { seat, screen ->
+                val previous = offers[seat]
+                val components = screen.getJSONArray("components")
+                buildMap {
+                    for (index in 0 until components.length()) {
+                        val item = components.getJSONObject(index)
+                        if (item.optString("type") == "button") {
+                            val action = item.getString("action")
+                            put(action, previous[action] ?: revision)
+                        }
+                    }
+                }
             }
         }
 
@@ -295,6 +337,7 @@ class SecureSessionServer(
 
         private fun revise() {
             revision++
+            updateOffers()
             seats.forEach { (seat, connection) -> connection.socket?.let { sendScreen(it, seat) } }
             publish()
         }
@@ -319,6 +362,7 @@ class SecureSessionServer(
 
         suspend fun shutdown() {
             synchronized(this) { stopped = true }
+            moves.cancel()
             scope.cancel()
             work.join()
             stop(1000)

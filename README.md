@@ -101,6 +101,14 @@ The [connectivity spec](specs/connectivity.md) lists checks for offline operatio
 
 A physical iPhone can scan the invitation with camera access. The counter remains available through **Connection test**. Bank or Roll games in this playtest live in memory until the host ends the session.
 
+## Playtest Unique Bid
+
+Run `make preview`, select **Unique Bid**, and start with 2–10 players. Use the laptop dashboard to test every seat or open individual player views to check what each receives.
+
+For an Android host and iPhone guest, build the package with `make game-package GAME=unique-bid`. Import `build/game-packages/unique-bid-1.0.0.hereplay` on an Android host running 0.7.0 or later. Select **Host for 2 players** in the game library and follow the same invitation steps as Bank or Roll. The installed guest uses the existing screen format.
+
+Each player starts with cards 1–5. Choose one unused card per round. A submitted card stays visible to its owner and hidden from the other players until everyone has bid. The highest value played exactly once earns a point. Select **Ready for next round** after reviewing the reveal. The highest score after five rounds wins, with shared ties.
+
 ### Historical browser experiment · testing offline DNS
 
 Connect the Mac to the host phone's hotspot and connect the phone by USB with debugging authorized. In a terminal, `cd` to the project. Turn off mobile data and upstream Wi-Fi on the host while leaving its hotspot on; the Mac may lose access to Codex. Run `./scripts/test-offline-dns.sh` locally and keep its output. Reconnect to the internet, then share the output. The script reports the host's route to a public IP and asks the hotspot's DHCP-provided DNS server for a fresh test name. It does not change network settings. A failed query is evidence about this specific setup, not every device or network.
