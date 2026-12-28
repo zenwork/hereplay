@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
+import { mountHotspotPilot } from '../hotspot/host'
 import { renderScreen, validateScreen } from '../screens/screen'
 
 type Game = {
@@ -43,6 +44,7 @@ export function mountGameLibrary(root: HTMLElement): void {
   panel.append(status, content)
   let working = false
   let playing = false
+  let hosting = false
 
   async function run(operation: () => Promise<void>) {
     if (working) return
@@ -59,6 +61,10 @@ export function mountGameLibrary(root: HTMLElement): void {
         panel.hidden = false
         await showLibrary()
       } else {
+        if (hosting) {
+          content.querySelector<HTMLButtonElement>('.game-hosting > .host-toggle')?.click()
+          return
+        }
         if (playing && !confirm('Leave this game? This test game does not save progress.')) return
         await library.stop()
         await library.discard()
@@ -105,6 +111,24 @@ export function mountGameLibrary(root: HTMLElement): void {
       item.append(heading, version, label, button('Play offline', () => {
         void run(() => startGame(game, Number(select.value)))
       }, true))
+      if (game.maxPlayers >= 2) {
+        const host = button('Host game', () => {
+          void run(async () => {
+            hosting = true
+            content.replaceChildren()
+            mountHotspotPilot(content, {
+              ...game, players: Math.max(2, Number(select.value)), onClose: () => {
+                hosting = false
+                void showLibrary().catch(() => { status.textContent = 'Could not reopen the game library.' })
+              },
+            })
+          })
+        })
+        const updateHostLabel = () => { host.textContent = 'Host for ' + Math.max(2, Number(select.value)) + ' players' }
+        select.addEventListener('change', updateHostLabel)
+        updateHostLabel()
+        item.append(host)
+      }
       content.append(item)
     }
   }

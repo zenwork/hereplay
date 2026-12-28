@@ -2,3 +2,54 @@
 .catalog{padding-top:48px;padding-bottom:48px}.catalog h1{font-size:clamp(42px,7vw,72px)}.catalog-game{display:flex;flex-direction:column;align-items:flex-start;gap:8px;width:100%;margin:12px 0;padding:24px;border:1px solid #e1e0d4;border-radius:14px;background:#fffdf7;color:#262920;text-align:left}.catalog-game strong{font-size:20px}.catalog-game span{color:#6b7060;font-size:13px}.catalog-back{display:block;margin:18px auto 0;border:0;background:none;color:#314936;font:inherit;cursor:pointer}
 .host-pilot{max-width:1050px;margin:auto;padding:12px 30px 0}.host-toggle{border:0;background:none;color:#314936;font-weight:800;padding:8px 0}.host-content{padding:20px;border:1px solid #e1e0d4;background:#fffdf7;border-radius:14px;overflow-wrap:anywhere}.host-content img{width:160px;height:160px;display:block;margin:12px 0}.host-content .primary,.host-content .secondary{max-width:320px}.host-count{display:block;font-size:50px}.host-content p{line-height:1.5;font-size:14px}
 .host-content img.game-invitation{width:min(320px,100%);height:auto}
+
+.session-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 14px;
+}
+.session-heading h2 { margin: 0; }
+.session-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1;
+  white-space: nowrap;
+}
+.session-role--host { color: #314936; background: #e5ebdd; }
+.session-role--guest { color: #8a3e29; background: #f8e6dc; }
+.session-role-icon { position: relative; width: 12px; height: 12px; }
+.session-role--host .session-role-icon { border: 1px solid currentColor; border-radius: 50%; }
+.session-role--host .session-role-icon::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.session-role--guest .session-role-icon::before,
+.session-role--guest .session-role-icon::after {
+  content: "";
+  position: absolute;
+  background: currentColor;
+}
+.session-role--guest .session-role-icon::before {
+  width: 4px;
+  height: 4px;
+  left: 4px;
+  top: 1px;
+  border-radius: 50%;
+}
+.session-role--guest .session-role-icon::after {
+  width: 10px;
+  height: 5px;
+  left: 1px;
+  bottom: 1px;
+  border-radius: 6px 6px 2px 2px;
+}

@@ -25,7 +25,14 @@ internal class GameRuntime private constructor(
         return screen
     }
 
+    suspend fun views(): List<JSONObject> = List(players) { screen(it) }
+
     suspend fun act(seat: Int, action: String): JSONObject {
+        apply(seat, action)
+        return screen(seat)
+    }
+
+    suspend fun apply(seat: Int, action: String): Boolean {
         val before = screen(seat)
         val components = before.getJSONArray("components")
         require((0 until components.length()).any { index ->
@@ -34,7 +41,7 @@ internal class GameRuntime private constructor(
         }) { "Choose an action offered on your screen." }
         val accepted = evaluate("String(hereplayMatch.act($seat, ${JSONObject.quote(action)}))")
         check(accepted == "true" || accepted == "false") { "Invalid game action response." }
-        return screen(seat)
+        return accepted == "true"
     }
 
     private suspend fun evaluate(code: String): String = try {
