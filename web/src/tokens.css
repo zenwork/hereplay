@@ -1,0 +1,137 @@
+/* Hereplay — generated from tokens.json */
+
+@font-face {
+  font-family: "Archivo Black";
+  src: url("./fonts/ArchivoBlack-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Archivo";
+  src: url("./fonts/Archivo-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Archivo";
+  src: url("./fonts/Archivo-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: block;
+}
+
+:root, [data-theme="app"] {
+  --ground: #eeeef0;
+  --ink: #15130f;
+  --surface: #ffffff;
+  --on-ink: #ffffff;
+  --ink-muted: #5b5850;
+  --error: #a3161a;
+}
+
+[data-theme="yellow"] {
+  --ground: #ffcb1f;
+}
+
+[data-theme="blue"] {
+  --ground: #8db6ff;
+}
+
+[data-theme="pink"] {
+  --ground: #ff9fc4;
+}
+
+[data-theme="green"] {
+  --ground: #7fd8a0;
+}
+
+[data-theme="orange"] {
+  --ground: #ff9a5c;
+}
+
+[data-theme="lilac"] {
+  --ground: #c3a6ff;
+}
+
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 28px;
+  --space-7: 48px;
+  --radius-sm: 12px;
+  --radius-md: 20px;
+  --radius-lg: 28px;
+  --radius-pill: 999px;
+  --stroke: 4px;
+  --stroke-thin: 2px;
+  --tap-min: 48px;
+  --button-height: 72px;
+  --player-width: 460px;
+  --font-display: "Archivo Black", system-ui, sans-serif;
+  --font-text: Archivo, system-ui, sans-serif;
+  --font-mono: ui-monospace, Menlo, "Roboto Mono", monospace;
+}
+
+.type-display {
+  font: 400 56px/0.95 var(--font-display);
+  letter-spacing: -0.03em;
+}
+
+.type-title {
+  font: 400 36px/1.05 var(--font-display);
+  letter-spacing: -0.02em;
+}
+
+.type-section {
+  font: 400 24px/1.15 var(--font-display);
+  letter-spacing: normal;
+}
+
+.type-total {
+  font: 400 112px/0.9 var(--font-display);
+  letter-spacing: -0.06em;
+}
+
+.type-card {
+  font: 400 72px/1 var(--font-display);
+  letter-spacing: normal;
+}
+
+.type-score {
+  font: 400 34px/1.1 var(--font-display);
+  letter-spacing: normal;
+}
+
+.type-score-small {
+  font: 400 24px/1.15 var(--font-display);
+  letter-spacing: normal;
+}
+
+.type-button {
+  font: 400 24px/1.15 var(--font-display);
+  letter-spacing: normal;
+}
+
+.type-body {
+  font: 500 18px/1.4 var(--font-text);
+  letter-spacing: normal;
+}
+
+.type-strong {
+  font: 700 18px/1.4 var(--font-text);
+  letter-spacing: normal;
+}
+
+.type-label {
+  font: 700 15px/1.35 var(--font-text);
+  letter-spacing: normal;
+}
+
+.type-code {
+  font: 700 46px/1.1 var(--font-mono);
+  letter-spacing: normal;
+}
