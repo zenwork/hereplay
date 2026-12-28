@@ -79,7 +79,7 @@ Keep native platform operations in Kotlin and thin platform adapters. Keep rules
 
 ### Develop independently of the apps
 
-Build and test each game with [the laptop preview](../README.md#develop-games-without-installing-hereplay) before native integration. Run the rules on the laptop, render all seats side by side and verify one seat on a real Android browser through USB debugging. Reproduce an issue with the same seed and actions. A new game using existing controls must need no native build, app registry edit, store transaction, hotspot or deployment. Repeat the mixed-device security and capacity tests separately with installed apps.
+Build and test each game with [the laptop preview](../README.md#develop-games-without-installing-here-play) before native integration. Run the rules on the laptop, render all seats side by side and verify one seat on a real Android browser through USB debugging. Reproduce an issue with the same seed and actions. A new game using existing controls must need no native build, app registry edit, store transaction, hotspot or deployment. Repeat the mixed-device security and capacity tests separately with installed apps.
 
 ### Game module contract
 
@@ -134,7 +134,7 @@ Start with one host advertising a BLE service as a peripheral and guests acting 
 
 ## 6. Protect privacy and test the purchase model
 
-- Use temporary seat icons. No Hereplay accounts, names, public profiles, ads, analytics or third-party network assets. Show guests what stays on the host and what disappears when they leave.
+- Use temporary seat icons. No here-play accounts, names, public profiles, ads, analytics or third-party network assets. Show guests what stays on the host and what disappears when they leave.
 - Keep encrypted saves on the host only and exclude them from cloud backup. Omit passwords, invitations and connection tokens. Keep guest views in memory, hide them on pause, disconnect, handover or backgrounding, and clear them on exit.
 - Implement the [host library and purchase rules](../specs/game-library.md). Each game and major edition is a separate one-time purchase. Include minor updates and fixes. No subscriptions. Guests always join free. No purchase or upgrade may be required to continue using an owned, installed edition.
 - Check ownership locally by game ID and major edition before starting a match, including solo. Keep this separate from future transfer rights. Use test ownership records for the MVP. Verify store transactions and restoration separately before paid release.

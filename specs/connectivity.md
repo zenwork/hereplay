@@ -1,6 +1,6 @@
 # Connectivity
 
-Hereplay uses installed guest apps and a local, authenticated connection. The Android host runs the session and sends [seat-specific screens](game-platform.md) to Android and iPhone guests. Solo and pass-and-play require no network.
+here-play uses installed guest apps and a local, authenticated connection. The Android host runs the session and sends [seat-specific screens](game-platform.md) to Android and iPhone guests. Solo and pass-and-play require no network.
 
 ## Offline guarantee
 
@@ -10,12 +10,12 @@ Internet may be present, disappear or return. Neither app may initiate external 
 
 ## Join over Wi-Fi
 
-1. **Prepare the network.** By default the host enables and manages their existing personal hotspot. Hereplay never requests its password or changes its settings. An app-created Android local-only hotspot is an alternative when supported. Request Wi-Fi permissions only for the features that need them. Keep solo and pass-and-play available on denial.
+1. **Prepare the network.** By default the host enables and manages their existing personal hotspot. here-play never requests its password or changes its settings. An app-created Android local-only hotspot is an alternative when supported. Request Wi-Fi permissions only for the features that need them. Keep solo and pass-and-play available on denial.
 2. **Join the same network.** Show this instruction on the host before the invitation and on the guest join screen. Players must connect to the host's hotspot even with 5G available. For a local-only hotspot, offer the network QR first and explain that the phone may ask to stay connected without internet. If the phone changes networks, explain how to reconnect.
 3. **Scan the game invitation.** The host selects the actual reachable local address at runtime. The guest app scans a fresh invitation containing the local endpoint, protocol version, session identifier, session certificate for host verification and a short-lived invitation token. The guest uses the certificate as a trust anchor limited to that connection and pins its public key. Never assume a fixed gateway or require multicast discovery.
 4. **Verify the connection.** Use an established TLS implementation in the app. Verify that the host proves possession of the key identified by the invitation before sending credentials or private data. Limit trust to that session. No system certificate installation, global trust override or insecure fallback. Restrict the listener to the intended local interface and invitations to supported local endpoints.
 5. **Approve a seat.** Confirm protocol and screen compatibility. The host approves each guest in person before sending any private view. Bind seats to authenticated connections. Close enrolment when ready. A QR alone cannot claim another player's seat.
-6. **Recover or leave.** Hide private information on disconnect. Authenticate returning players before sending a fresh screen. A full pause or restart invalidates all previous credentials and invitations. Stop the server and release only a hotspot created by Hereplay. Leave personal hotspots under user control.
+6. **Recover or leave.** Hide private information on disconnect. Authenticate returning players before sending a fresh screen. A full pause or restart invalidates all previous credentials and invitations. Stop the server and release only a hotspot created by here-play. Leave personal hotspots under user control.
 
 For the first implementation, use a local WebSocket over TLS with invitation-based verification in the app. Keep the game protocol independent of Wi-Fi so a later Bluetooth transport can use the same screens and actions.
 

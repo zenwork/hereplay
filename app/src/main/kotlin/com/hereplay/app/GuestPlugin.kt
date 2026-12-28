@@ -22,7 +22,7 @@ class GuestPlugin : Plugin() {
 
     @PluginMethod fun scan(call: PluginCall) {
         val options = ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-            .setPrompt("Scan the host's Hereplay invitation").setBeepEnabled(false)
+            .setPrompt("Scan the host's here-play invitation").setBeepEnabled(false)
         startActivityForResult(call, options.createScanIntent(context), "scanResult")
     }
 
@@ -46,7 +46,7 @@ class GuestPlugin : Plugin() {
             call.reject(error.message ?: "Connect to the host’s Wi-Fi hotspot.")
         } catch (_: Exception) {
             clear()
-            call.reject("Invalid or expired Hereplay invitation.")
+            call.reject("Invalid or expired here-play invitation.")
         }
     }
 

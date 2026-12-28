@@ -81,7 +81,7 @@ export function mountHotspotPilot(root: HTMLElement, game?: HostingSelection): v
     content.hidden = false
     content.replaceChildren()
     content.append(sessionHeading(game?.title ?? 'Local connection test', 'Host'))
-    if (!game) content.append(message('Test an encrypted connection with the Hereplay app and a shared counter.'))
+    if (!game) content.append(message('Test an encrypted connection with the here-play app and a shared counter.'))
     const modeLabel = document.createElement('label'); modeLabel.textContent = 'Connection method'
     const mode = document.createElement('select')
     mode.innerHTML = '<option value="existing">Use my existing hotspot</option><option value="offline">Create an offline hotspot</option>'
@@ -206,19 +206,19 @@ export function mountHotspotPilot(root: HTMLElement, game?: HostingSelection): v
         content.replaceChildren()
         content.append(sessionHeading(game?.title ?? 'Connection test ready', 'Host'))
         if (options.mode === 'offline') {
-          invitation.append(message('1. Every player must join this temporary Wi-Fi network, even if they have 5G or mobile data. If warned that it has no internet, choose to stay connected. 2. Open Hereplay, tap Join game and scan the invitation.'))
+          invitation.append(message('1. Every player must join this temporary Wi-Fi network, even if they have 5G or mobile data. If warned that it has no internet, choose to stay connected. 2. Open here-play, tap Join game and scan the invitation.'))
           const wifi = document.createElement('p'); wifi.textContent = `Network: ${details.ssid} · Password: ${details.passphrase}`; invitation.append(wifi)
           const qr = document.createElement('img'); qr.src = wifiCode!; qr.alt = 'QR code to join the Wi-Fi network'; invitation.append(qr)
         } else {
           invitation.append(message(game
-            ? 'Guests stay on the same Wi-Fi as the host, even with 5G. Open Hereplay to scan the invitation.'
-            : '1. Every player must join your hotspot, even if their phone has 5G or mobile data. 2. Open Hereplay, tap Join game and scan the invitation. Your hotspot stays on when you end the session.'))
+            ? 'Guests stay on the same Wi-Fi as the host, even with 5G. Open here-play to scan the invitation.'
+            : '1. Every player must join your hotspot, even if their phone has 5G or mobile data. 2. Open here-play, tap Join game and scan the invitation. Your hotspot stays on when you end the session.'))
         }
         invitation.append(message('This invitation expires after five minutes. Match each guest code before approving it.'))
         const qr = document.createElement('img')
         qr.src = linkCode
         qr.className = 'game-invitation'
-        qr.alt = 'Hereplay invitation QR code'
+        qr.alt = 'here-play invitation QR code'
         const copy = document.createElement('button')
         copy.className = 'secondary'
         copy.textContent = 'Copy invitation'

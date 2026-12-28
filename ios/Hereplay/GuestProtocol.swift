@@ -8,7 +8,7 @@ enum GuestProtocolError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invitation: return "This Hereplay invitation is invalid. Ask the host for a fresh one."
+        case .invitation: return "This here-play invitation is invalid. Ask the host for a fresh one."
         case .screen: return "The host sent a screen this app cannot display."
         case .connection: return "Could not verify or reach the host. Check the Wi-Fi network and invitation."
         }
