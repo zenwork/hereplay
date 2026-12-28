@@ -1,4 +1,4 @@
-// Hereplay — generated from design/tokens.json
+// here-play — generated from design/tokens.json
 import SwiftUI
 
 enum Design {

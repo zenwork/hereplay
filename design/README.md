@@ -1,6 +1,6 @@
-# Hereplay design tokens
+# here-play design tokens
 
-`tokens.json` is the master copy of Hereplay's colors, type, spacing and sizes. The look is a shelf of game boxes: one bold color per game, black and white on top, heavy type.
+`tokens.json` is the master copy of here-play's colors, type, spacing and sizes. The look is a shelf of game boxes: one bold color per game, black and white on top, heavy type.
 
 After you edit `tokens.json`, run `node design/build.mjs`. It writes two files that you should not edit by hand:
 

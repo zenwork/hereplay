@@ -27,7 +27,7 @@ for (const token of colors) for (const theme of themes) channels(valueIn(token, 
 function css() {
   const rule = (selector, lines) => `${selector} {\n${lines.map(line => `  ${line};`).join('\n')}\n}`
   const themed = colors.filter(token => typeof token.value !== 'string')
-  return ['/* Hereplay — generated from tokens.json */',
+  return ['/* here-play — generated from tokens.json */',
     ...tokens.type.fonts.map(font => rule('@font-face', [
       `font-family: "${font.family}"`, `src: url("./${font.file}") format("woff2")`,
       `font-weight: ${font.weight}`, 'font-display: block',
@@ -57,7 +57,7 @@ function swift() {
   }
   const block = (name, lines) => `    enum ${name} {\n${lines.map(line => `        ${line}`).join('\n')}\n    }`
   const ground = colors.find(token => token.name === 'ground')
-  return `// Hereplay — generated from design/tokens.json
+  return `// here-play — generated from design/tokens.json
 import SwiftUI
 
 enum Design {
