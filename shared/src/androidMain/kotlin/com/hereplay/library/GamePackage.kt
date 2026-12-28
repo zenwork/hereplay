@@ -17,6 +17,7 @@ data class GameManifest(
     val version: String,
     val minPlayers: Int,
     val maxPlayers: Int,
+    val roundScopedActions: Boolean = false,
 ) {
     val ownershipKey: String get() = "$gameId:$edition"
 
@@ -77,6 +78,10 @@ class PackageVerifier(publisher: String) {
         val edition = manifest.int("edition")
         val minPlayers = manifest.int("minPlayers")
         val maxPlayers = manifest.int("maxPlayers")
+        val roundScoped = if (manifest.has("roundScopedActions")) {
+            (manifest.get("roundScopedActions") as? Boolean)
+                ?: throw IllegalArgumentException("Invalid game action policy.")
+        } else false
         require(gameId.matches(ID) && title.length in 1..80 && title.isNotBlank() &&
             version.matches(VERSION) && edition == version.substringBefore('.').toInt() &&
             minPlayers in 1..10 && maxPlayers in minPlayers..10) { "Invalid game metadata." }
@@ -84,7 +89,7 @@ class PackageVerifier(publisher: String) {
         val script = envelope.decode("module")
         require(script.size in 1..MAX_SCRIPT_BYTES && script.size == manifest.int("bytes")) { "Invalid game module size." }
         require(sha256(script) == manifest.getString("sha256")) { "Game module failed the integrity check." }
-        val identity = GameManifest(gameId, title, edition, version, minPlayers, maxPlayers)
+        val identity = GameManifest(gameId, title, edition, version, minPlayers, maxPlayers, roundScoped)
         return GamePackage(identity, script.toString(Charsets.UTF_8), sha256(signedManifest))
     }
 

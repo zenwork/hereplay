@@ -25,6 +25,12 @@ private struct GuestView: View {
             VStack(alignment: .leading, spacing: 24) {
                 HStack {
                     Text("Hereplay").font(.system(.title3, weight: .heavy))
+                    Label("Guest", systemImage: "person.fill")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color(red: 0.54, green: 0.24, blue: 0.16))
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .background(Color(red: 0.97, green: 0.90, blue: 0.86), in: Capsule())
                     Spacer()
                     if guest.canReconnect {
                         Button("Leave", role: .destructive) { guest.leave() }

@@ -14,6 +14,7 @@ export class Table {
   private revision = 0
   private match!: ReturnType<PreviewGame['start']>
   private seats: Frame['seats'] = []
+  private offers: Map<string, number>[] = []
   private game!: PreviewGame
   settings!: Settings
 
@@ -31,6 +32,7 @@ export class Table {
     if (!selected || !Number.isInteger(players) || players < Math.max(1, selected.minPlayers) ||
         players > Math.min(10, selected.maxPlayers) || !Number.isInteger(seed) || seed < 0 || seed > 0xffffffff) return false
     this.match = selected.start(players, seed)
+    this.offers = []
     this.settings = { game, players, seed }
     this.game = selected
     this.refresh()
@@ -44,6 +46,14 @@ export class Table {
       return { player: i + 1, screen }
     })
     this.revision++
+    this.offers = this.seats.map(({ screen }, seat) => {
+      const previous = this.offers[seat]
+      const active = new Map<string, number>()
+      for (const component of screen.components) {
+        if (component.type === 'button') active.set(component.action, previous?.get(component.action) ?? this.revision)
+      }
+      return active
+    })
   }
 
   frame(player?: number): Frame {
@@ -64,11 +74,15 @@ export class Table {
       return player === undefined && !!message.restart && typeof message.restart === 'object' &&
         this.start(message.restart as Settings)
     }
-    if (!('revision' in message) || message.revision !== this.revision || !('player' in message) ||
-        typeof message.player !== 'number' || (player !== undefined && player !== message.player) ||
+    if (!('revision' in message) || typeof message.revision !== 'number' ||
+        !Number.isInteger(message.revision) || message.revision > this.revision || !('player' in message) ||
+        typeof message.player !== 'number' || !Number.isInteger(message.player) ||
+        (player !== undefined && player !== message.player) ||
         !('action' in message) || typeof message.action !== 'string') return false
     const index = message.player - 1
-    if (!this.seats[index]?.screen.components.some(c => c.type === 'button' && c.action === message.action)) return false
+    const offeredSince = this.offers[index]?.get(message.action)
+    if (offeredSince === undefined ||
+        message.revision < (this.game.roundScopedActions ? offeredSince : this.revision)) return false
     if (!this.match.act(index, message.action)) return false
     this.refresh()
     return true

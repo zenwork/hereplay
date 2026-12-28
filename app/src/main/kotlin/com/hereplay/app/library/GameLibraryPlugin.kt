@@ -13,6 +13,7 @@ import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.hereplay.app.BuildConfig
 import com.hereplay.library.GamePackage
+import com.hereplay.session.SessionGame
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +22,8 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import java.security.SecureRandom
 
 @CapacitorPlugin(name = "GameLibrary")
@@ -34,6 +37,7 @@ class GameLibraryPlugin : Plugin() {
         BuildConfig.DEBUG && BuildConfig.GAME_PUBLISHER.isNotBlank()
     private var selected: Selected? = null
     private var match: GameRuntime? = null
+    private var hosted: GameRuntime? = null
 
     @PluginMethod fun list(call: PluginCall) = request(call) {
         val games = JSArray()
@@ -76,7 +80,7 @@ class GameLibraryPlugin : Plugin() {
 
     @PluginMethod fun install(call: PluginCall) = request(call) {
         check(enabled)
-        check(match == null) { "Close the current game before installing a package." }
+        check(match == null && hosted == null) { "Close the current game before installing a package." }
         val pending = checkNotNull(selected) { "Choose a game package first." }
         val manifest = pending.game.manifest
         val grant = call.getBoolean("grantTestOwnership") == true
@@ -92,6 +96,7 @@ class GameLibraryPlugin : Plugin() {
 
     @PluginMethod fun play(call: PluginCall) = request(call) {
         check(enabled)
+        check(hosted == null) { "End the hosted game before starting local play." }
         val gameId = call.getString("gameId")
         val edition = call.getInt("edition")
         val players = checkNotNull(call.getInt("players"))
@@ -105,6 +110,43 @@ class GameLibraryPlugin : Plugin() {
         match = runtime
         JSObject().put("game", game.manifest.toJson())
     }
+
+    internal suspend fun prepareHostedGame(gameId: String, edition: Int, players: Int): SessionGame =
+        withContext(Dispatchers.IO) {
+            mutex.withLock {
+                check(enabled) { "Hosting installed games requires a playtest build." }
+                require(players >= 2) { "Choose at least two players." }
+                check(match == null && hosted == null) { "Close the current game before hosting." }
+                val game = checkNotNull(store.installed().firstOrNull {
+                    it.manifest.gameId == gameId && it.manifest.edition == edition
+                }) { "This edition is not ready offline." }
+                val seed = SecureRandom().nextInt().toLong() and 0xffffffffL
+                val runtime = GameRuntime.start(context.applicationContext, game, players, seed)
+                try {
+                    val screens = runtime.views()
+                    hosted = runtime
+                    object : SessionGame {
+                        override val title = game.manifest.title
+                        override val initialScreens = screens
+                        override val usesLobby = true
+                        override val roundScopedActions = game.manifest.roundScopedActions
+
+                        override suspend fun move(seat: Int, action: String): List<JSONObject>? =
+                            if (runtime.apply(seat, action)) runtime.views() else null
+
+                        override suspend fun close() = mutex.withLock {
+                            if (hosted === runtime) {
+                                hosted = null
+                                runtime.close()
+                            }
+                        }
+                    }
+                } catch (failure: Throwable) {
+                    runtime.close()
+                    throw failure
+                }
+            }
+        }
 
     @PluginMethod fun screen(call: PluginCall) = request(call) {
         val runtime = checkNotNull(match) { "Start a game first." }

@@ -1,15 +1,33 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
 import QRCode from 'qrcode'
+import { sessionHeading } from './roles'
+import { renderScreen, validateScreen } from '../screens/screen'
 
-type Table = { value: number; accepting: boolean; pending: string[] }
+type Table = {
+  accepting: boolean
+  started: boolean
+  pending: string[]
+  players: number
+  connected: number
+  screen: unknown
+  revision: number
+}
+type HostingSelection = {
+  gameId: string
+  edition: number
+  players: number
+  title: string
+  onClose: () => void
+}
 
 type NetworkAddress = { interfaceName: string; address: string }
 type StartOptions = { mode: 'existing'; interfaceName: string; address: string } | { mode: 'offline' }
 interface HotspotPilot {
   listNetworks(): Promise<{ networks: NetworkAddress[] }>
-  start(options: StartOptions): Promise<{ ssid: string; passphrase: string; invitation: string; table: Table }>
+  start(options: StartOptions & { gameId?: string; edition?: number; players?: number }): Promise<{ ssid: string; passphrase: string; invitation: string; table: Table }>
   stop(): Promise<void>
-  increment(): Promise<void>
+  act(options: { action: string; revision: number }): Promise<void>
+  begin(): Promise<void>
   approve(options: { code: string }): Promise<void>
   rejectGuest(options: { code: string }): Promise<void>
   closeAdmission(): Promise<void>
@@ -20,14 +38,15 @@ const hotspot = registerPlugin<HotspotPilot>('HotspotPilot')
 const escapeWifi = (value: string) => value.replace(/[\\;,:\"]/g, '\\$&')
 
 /** Host controls are independent of any game and never send game state. */
-export function mountHotspotPilot(root: HTMLElement): void {
+export function mountHotspotPilot(root: HTMLElement, game?: HostingSelection): void {
   if (Capacitor.getPlatform() !== 'android') return
   const container = document.createElement('section')
-  container.className = 'host-pilot'
+  container.className = game ? 'game-hosting' : 'host-pilot'
   container.innerHTML = '<button type="button" class="host-toggle">Connection test ↗</button><div class="host-content" hidden></div>'
   root.prepend(container)
   const toggle = container.querySelector<HTMLButtonElement>('.host-toggle')!
   const content = container.querySelector<HTMLDivElement>('.host-content')!
+  if (game) toggle.textContent = 'Back to library'
   let active = false
   let busy = false
   let lost = false
@@ -46,23 +65,29 @@ export function mountHotspotPilot(root: HTMLElement): void {
   toggle.addEventListener('click', async () => {
     if (busy) return
     if (!content.hidden) {
-      if (active && !confirm('End the connection test?')) return
+      if (active && !confirm(game ? 'End this game?' : 'End the connection test?')) return
       busy = true
-      try { if (active) await hotspot.stop(); active = false; await cleanup(); content.hidden = true }
+      try {
+        if (active) await hotspot.stop()
+        active = false
+        await cleanup()
+        content.hidden = true
+        game?.onClose()
+      }
       catch (error) { content.append(message(error instanceof Error ? error.message : 'Could not stop hosting.')) }
       finally { busy = false }
       return
     }
     content.hidden = false
     content.replaceChildren()
-    const heading = document.createElement('h2'); heading.textContent = 'Local connection test'; content.append(heading)
-    content.append(message('Test an encrypted connection with the Hereplay app and a shared counter.'))
+    content.append(sessionHeading(game?.title ?? 'Local connection test', 'Host'))
+    if (!game) content.append(message('Test an encrypted connection with the Hereplay app and a shared counter.'))
     const modeLabel = document.createElement('label'); modeLabel.textContent = 'Connection method'
     const mode = document.createElement('select')
     mode.innerHTML = '<option value="existing">Use my existing hotspot</option><option value="offline">Create an offline hotspot</option>'
     modeLabel.append(mode); content.append(modeLabel)
     const networkSection = document.createElement('div'); content.append(networkSection)
-    const start = document.createElement('button'); start.textContent = 'Start connection test'; start.className = 'primary'; content.append(start)
+    const start = document.createElement('button'); start.textContent = game ? 'Open lobby' : 'Start connection test'; start.className = 'primary'; content.append(start)
     const errorLine = message(''); content.append(errorLine)
     let networks: NetworkAddress[] = []
     let select: HTMLSelectElement | undefined
@@ -112,51 +137,84 @@ export function mountHotspotPilot(root: HTMLElement): void {
       }
       busy = true; start.disabled = true; lost = false; errorLine.textContent = ''
       try {
-        const value = document.createElement('strong'); value.textContent = '0'; value.className = 'host-count'
+        const invitation = document.createElement('div')
         const requests = document.createElement('div')
+        const screen = document.createElement('div')
+        const actionError = message('')
+        const perform = (operation: Promise<void>) => {
+          actionError.textContent = ''
+          void operation.catch(error => {
+            actionError.textContent = error instanceof Error ? error.message : 'The request failed. Try again.'
+          })
+        }
         function showTable(table: Table) {
-          value.textContent = String(table.value)
+          invitation.hidden = !!game && table.started
           requests.replaceChildren()
+          screen.replaceChildren()
+          if (game) {
+            requests.append(message(table.connected + ' of ' + table.players + ' players connected'))
+            if (!table.started) {
+              const begin = document.createElement('button')
+              begin.type = 'button'
+              begin.className = 'primary'
+              begin.textContent = 'Start game'
+              begin.disabled = table.connected !== table.players
+              begin.onclick = () => perform(hotspot.begin())
+              requests.append(begin)
+            }
+          }
+          if (table.started) {
+            try {
+              validateScreen(table.screen)
+              renderScreen(screen, table.screen, action => perform(hotspot.act({ action, revision: table.revision })))
+            } catch {
+              screen.append(message('This screen could not be displayed.'))
+            }
+          }
           for (const code of table.pending) {
             const request = document.createElement('section')
             const name = message('Guest code ' + code + '. Match it with the player in person.')
             const accept = document.createElement('button')
             accept.textContent = 'Approve ' + code
             accept.className = 'primary'
-            accept.onclick = () => { void hotspot.approve({ code }) }
+            accept.onclick = () => perform(hotspot.approve({ code }))
             const reject = document.createElement('button')
             reject.textContent = 'Decline'
             reject.className = 'secondary'
-            reject.onclick = () => { void hotspot.rejectGuest({ code }) }
+            reject.onclick = () => perform(hotspot.rejectGuest({ code }))
             request.append(name, accept, reject)
             requests.append(request)
           }
-          if (table.accepting) {
+          if (!game && table.accepting) {
             const close = document.createElement('button')
             close.className = 'secondary'
             close.textContent = 'Stop accepting new guests'
-            close.onclick = () => { void hotspot.closeAdmission() }
+            close.onclick = () => perform(hotspot.closeAdmission())
             requests.append(close)
-          } else requests.append(message('New invitations are closed. Approved players can reconnect.'))
+          } else if (!table.accepting) requests.append(message('Approved players can reconnect.'))
         }
         listeners.push(await hotspot.addListener('table', showTable))
         listeners.push(await hotspot.addListener('lost', () => { lost = true; active = false; content.replaceChildren(message('The hotspot stopped. Close this panel and start again.')) }))
-        const details = await hotspot.start(options)
+        const details = await hotspot.start(game ? {
+          ...options, gameId: game.gameId, edition: game.edition, players: game.players,
+        } : options)
         if (lost) throw new Error('The hotspot stopped during startup.')
         active = true
         const linkCode = await QRCode.toDataURL(details.invitation, { errorCorrectionLevel: 'L', width: 360 })
         const wifiCode = options.mode === 'offline' ? await QRCode.toDataURL(`WIFI:T:WPA;S:${escapeWifi(details.ssid)};P:${escapeWifi(details.passphrase)};;`) : null
         if (lost) throw new Error('The hotspot stopped during startup.')
         content.replaceChildren()
-        const title = document.createElement('h2'); title.textContent = 'Connection test ready'; content.append(title)
+        content.append(sessionHeading(game?.title ?? 'Connection test ready', 'Host'))
         if (options.mode === 'offline') {
-          content.append(message('1. Every player must join this temporary Wi-Fi network, even if they have 5G or mobile data. If warned that it has no internet, choose to stay connected. 2. Open Hereplay, tap Join test and scan the invitation.'))
-          const wifi = document.createElement('p'); wifi.textContent = `Network: ${details.ssid} · Password: ${details.passphrase}`; content.append(wifi)
-          const qr = document.createElement('img'); qr.src = wifiCode!; qr.alt = 'QR code to join the Wi-Fi network'; content.append(qr)
+          invitation.append(message('1. Every player must join this temporary Wi-Fi network, even if they have 5G or mobile data. If warned that it has no internet, choose to stay connected. 2. Open Hereplay, tap Join game and scan the invitation.'))
+          const wifi = document.createElement('p'); wifi.textContent = `Network: ${details.ssid} · Password: ${details.passphrase}`; invitation.append(wifi)
+          const qr = document.createElement('img'); qr.src = wifiCode!; qr.alt = 'QR code to join the Wi-Fi network'; invitation.append(qr)
         } else {
-          content.append(message('1. Every player must join your hotspot, even if their phone has 5G or mobile data. 2. Open Hereplay, tap Join test and scan the invitation. Your hotspot stays on when you end this test.'))
+          invitation.append(message(game
+            ? 'Guests stay on the same Wi-Fi as the host, even with 5G. Open Hereplay to scan the invitation.'
+            : '1. Every player must join your hotspot, even if their phone has 5G or mobile data. 2. Open Hereplay, tap Join game and scan the invitation. Your hotspot stays on when you end the session.'))
         }
-        content.append(message('This invitation expires after five minutes. Match each guest code before approving it.'))
+        invitation.append(message('This invitation expires after five minutes. Match each guest code before approving it.'))
         const qr = document.createElement('img')
         qr.src = linkCode
         qr.className = 'game-invitation'
@@ -168,14 +226,15 @@ export function mountHotspotPilot(root: HTMLElement): void {
           try { await navigator.clipboard.writeText(details.invitation); copy.textContent = 'Copied' }
           catch { content.append(message('Could not copy. Scan the QR code from the guest.')) }
         }
+        invitation.append(qr, copy)
         showTable(details.table)
-        content.append(qr, copy, value, requests)
-        const add = document.createElement('button'); add.textContent = 'Add one'; add.className = 'primary'; add.addEventListener('click', () => { void hotspot.increment() }); content.append(add)
-        const stop = document.createElement('button'); stop.textContent = 'End connection test'; stop.className = 'secondary'; stop.addEventListener('click', () => toggle.click()); content.append(stop)
+        content.append(requests, actionError, invitation, screen)
+        const stop = document.createElement('button'); stop.textContent = game ? 'End game' : 'End connection test'; stop.className = 'secondary'; stop.addEventListener('click', () => toggle.click()); content.append(stop)
       } catch (error) {
         if (active) { try { await hotspot.stop(); active = false } catch { /* Keep active so the panel can retry cleanup. */ } }
         await cleanup(); content.replaceChildren(message(error instanceof Error ? error.message : 'Could not start the connection test.'), message('Close this panel and retry. Solo and pass-and-play remain available.'))
       } finally { busy = false }
     })
   })
+  if (game) toggle.click()
 }
