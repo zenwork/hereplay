@@ -46,7 +46,7 @@ async function listen(number, fixedSeat) {
     const body = files.get(path === '/' ? '/index.html' : path)
     if (req.headers.host !== authority || req.method !== 'GET' || !body) return res.writeHead(404).end()
     res.writeHead(200, {
-      'Content-Type': (path.endsWith('.js') ? 'text/javascript' : path.endsWith('.css') ? 'text/css' : 'text/html') + '; charset=utf-8',
+      'Content-Type': (path.endsWith('.js') ? 'text/javascript' : path.endsWith('.css') ? 'text/css' : path.endsWith('.woff2') ? 'font/woff2' : 'text/html') + (path.endsWith('.woff2') ? '' : '; charset=utf-8'),
       'Cache-Control': 'no-store',
       'Content-Security-Policy': "default-src 'self'; connect-src ws://" + authority + "; frame-ancestors 'none'",
     })

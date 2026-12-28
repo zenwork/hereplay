@@ -1,3 +1,5 @@
+import { dieFace, headingClass, scoreboard, total } from './parts'
+
 export type Component =
   | { type: 'heading'; text: string }
   | { type: 'text'; text: string }
@@ -47,39 +49,71 @@ export function validateScreen(screen: unknown): asserts screen is PlayerScreen 
 export function renderScreen(root: HTMLElement, screen: PlayerScreen, act: (action: string) => void) {
   root.replaceChildren()
   validateScreen(screen)
+  const view = document.createElement('div')
+  view.className = 'player-screen'
   let firstButton = true
-  for (const c of screen.components) {
+  let firstHeading = true
+  let actions: HTMLElement | undefined
+  let turn: HTMLElement | undefined
+  const { components } = screen
+  for (let index = 0; index < components.length; index++) {
+    const c = components[index]
+    if (c.type !== 'button') actions = undefined
+    if (c.type !== 'score') turn = undefined
     switch (c.type) {
       case 'button': {
+        if (!actions) {
+          actions = document.createElement('div')
+          actions.className = 'actions'
+          view.append(actions)
+        }
         const button = document.createElement('button')
         button.className = firstButton ? 'primary' : 'secondary'
         firstButton = false
         button.textContent = c.label
         button.onclick = () => act(c.action)
-        root.append(button)
+        actions.append(button)
         break
       }
       case 'score': {
-        const row = document.createElement('div')
-        row.className = 'score'
-        const points = document.createElement('strong')
-        points.textContent = String(c.value)
-        row.append(c.label, points)
-        root.append(row)
+        // A run of scores is the scoreboard at the end of a screen, one big total on its own, or plain rows.
+        const run = [c]
+        for (let next = components[index + 1]; next?.type === 'score'; next = components[index + 1]) {
+          run.push(next)
+          index++
+        }
+        if (index === components.length - 1) view.append(scoreboard(run))
+        else if (run.length === 1) (turn ?? view).append(total(c.label, c.value))
+        else for (const { label, value } of run) {
+          const row = document.createElement('div')
+          row.className = 'score'
+          const points = document.createElement('strong')
+          points.textContent = String(value)
+          row.append(label, points)
+          view.append(row)
+        }
         break
       }
-      case 'die': {
-        const die = document.createElement('div')
-        die.className = 'dice'
-        die.textContent = String(c.value)
-        root.append(die)
+      case 'die':
+        turn = document.createElement('div')
+        turn.className = 'turn'
+        turn.append(dieFace(c.value))
+        view.append(turn)
+        break
+      case 'heading': {
+        const heading = document.createElement('h2')
+        heading.className = firstHeading ? headingClass(c.text) : 'type-section'
+        firstHeading = false
+        heading.textContent = c.text
+        view.append(heading)
         break
       }
-      default: {
-        const line = document.createElement(c.type === 'heading' ? 'h2' : 'p')
+      case 'text': {
+        const line = document.createElement('p')
         line.textContent = c.text
-        root.append(line)
+        view.append(line)
       }
     }
   }
+  root.append(view)
 }

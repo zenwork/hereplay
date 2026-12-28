@@ -1,5 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { mountHotspotPilot } from '../hotspot/host'
+import { setTheme } from '../hotspot/roles'
 import { renderScreen, validateScreen } from '../screens/screen'
 
 type Game = {
@@ -40,7 +41,9 @@ export function mountGameLibrary(root: HTMLElement): void {
   panel.hidden = true
   const status = document.createElement('p')
   status.setAttribute('role', 'status')
+  status.className = 'type-strong'
   const content = document.createElement('div')
+  content.className = 'actions'
   panel.append(status, content)
   let working = false
   let playing = false
@@ -55,10 +58,11 @@ export function mountGameLibrary(root: HTMLElement): void {
     finally { working = false }
   }
 
-  const toggle = button('Game library ↗', () => {
+  const toggle = button('Game library', () => {
     void run(async () => {
       if (panel.hidden) {
         panel.hidden = false
+        toggle.textContent = 'Back'
         await showLibrary()
       } else {
         if (hosting) {
@@ -70,6 +74,8 @@ export function mountGameLibrary(root: HTMLElement): void {
         await library.discard()
         playing = false
         panel.hidden = true
+        toggle.textContent = 'Game library'
+        setTheme(section)
         content.replaceChildren()
       }
     })
@@ -81,14 +87,15 @@ export function mountGameLibrary(root: HTMLElement): void {
   async function showLibrary() {
     const { enabled, games } = await library.list()
     content.replaceChildren()
+    setTheme(section)
     const title = document.createElement('h2')
+    title.className = 'type-title'
     title.textContent = 'Game library'
     content.append(title)
     if (!enabled) {
       content.append('Game package import is available in playtest builds.')
       return
     }
-    content.append(button('Import game package', () => { void run(importGame) }, true))
     if (!games.length) {
       const empty = document.createElement('p')
       empty.textContent = 'No packages installed. Import a signed test game from Downloads.'
@@ -96,10 +103,13 @@ export function mountGameLibrary(root: HTMLElement): void {
     }
     for (const game of games) {
       const item = document.createElement('section')
-      item.className = 'scores'
+      item.className = 'game-tile actions'
+      item.dataset.theme = 'yellow'
       const heading = document.createElement('h3')
+      heading.className = 'type-section'
       heading.textContent = game.title
       const version = document.createElement('p')
+      version.className = 'type-label'
       version.textContent = 'Edition ' + game.edition + ' · ' + game.version + ' · Ready offline'
       const label = document.createElement('label')
       label.textContent = 'Players'
@@ -131,6 +141,7 @@ export function mountGameLibrary(root: HTMLElement): void {
       }
       content.append(item)
     }
+    content.append(button('Import game package', () => { void run(importGame) }, !games.length))
   }
 
   async function importGame() {
@@ -138,6 +149,7 @@ export function mountGameLibrary(root: HTMLElement): void {
     if (!game) return
     content.replaceChildren()
     const title = document.createElement('h2')
+    title.className = 'type-title'
     title.textContent = 'Install ' + game.title
     const detail = document.createElement('p')
     detail.textContent = 'Edition ' + game.edition + ' · Version ' + game.version
@@ -161,7 +173,9 @@ export function mountGameLibrary(root: HTMLElement): void {
   async function startGame(game: Game, players: number) {
     const result = await library.play({ gameId: game.gameId, edition: game.edition, players })
     playing = true
+    setTheme(section, 'yellow')
     const heading = document.createElement('h2')
+    heading.className = 'type-section'
     heading.textContent = result.game.title + ' · ' + result.game.version
     const screen = document.createElement('div')
     const seat = document.createElement('select')

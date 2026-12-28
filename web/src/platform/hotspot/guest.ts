@@ -1,5 +1,5 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
-import { sessionHeading } from './roles'
+import { approvalCode, sessionHeading, setTheme } from './roles'
 import { renderScreen, validateScreen } from '../screens/screen'
 
 interface GuestSession {
@@ -24,19 +24,22 @@ export function mountGuestPilot(root: HTMLElement) {
   section.className = 'host-pilot'
   const toggle = document.createElement('button')
   toggle.className = 'host-toggle'
-  toggle.textContent = 'Join game ↗'
+  toggle.textContent = 'Join game'
   const panel = document.createElement('div')
   panel.className = 'host-content'
   panel.hidden = true
   section.append(toggle, panel)
   root.append(section)
 
+  const heading = sessionHeading('Join a game', 'Guest')
   const status = document.createElement('p')
   status.setAttribute('role', 'status')
   const screen = document.createElement('div')
-  const drop = (message: string) => { screen.replaceChildren(); status.textContent = message }
+  const drop = (message: string) => { screen.replaceChildren(); status.textContent = message; setTheme(section); heading.classList.remove('session-heading--playing') }
+  const entry = document.createElement('div')
+  entry.className = 'actions'
   const reconnect = document.createElement('button')
-  reconnect.className = 'secondary'
+  reconnect.className = 'primary'
   reconnect.textContent = 'Reconnect'
   reconnect.hidden = true
   let listener: PluginListenerHandle | undefined
@@ -46,16 +49,18 @@ export function mountGuestPilot(root: HTMLElement) {
     if (busy) return
     busy = true
     try { await action() }
-    catch (error) { drop(error instanceof Error ? error.message : 'Connection failed.') }
+    catch (error) { entry.hidden = false; drop(error instanceof Error ? error.message : 'Connection failed.') }
     finally { busy = false }
   }
 
   function update(event: GuestEvent) {
     if (panel.hidden) return
     reconnect.hidden = event.type !== 'disconnected'
+    entry.hidden = event.type !== 'disconnected'
     switch (event.type) {
       case 'pending':
-        drop('Show code ' + event.code + ' to the host for approval.')
+        drop('')
+        status.append('Show this code to the host for approval.', approvalCode(event.code))
         break
       case 'disconnected':
         drop(event.message)
@@ -65,6 +70,8 @@ export function mountGuestPilot(root: HTMLElement) {
           validateScreen(event.screen)
           if (document.hidden) return
           status.textContent = 'Connected to the host'
+          setTheme(section, 'yellow')
+          heading.classList.add('session-heading--playing')
           renderScreen(screen, event.screen, action => {
             void session.action({ action, revision: event.revision }).catch(() => update({
               type: 'disconnected', message: 'Reconnect to the host.',
@@ -119,7 +126,8 @@ export function mountGuestPilot(root: HTMLElement) {
     })
   }
 
-  panel.append(sessionHeading('Join a game', 'Guest'), instruction, scan, form, status, reconnect, screen)
+  entry.append(instruction, scan, form)
+  panel.append(heading, status, reconnect, entry, screen)
   toggle.onclick = () => { void run(async () => {
     if (panel.hidden) {
       listener = await session.addListener('guest', update)
@@ -132,8 +140,9 @@ export function mountGuestPilot(root: HTMLElement) {
       await listener?.remove()
       listener = undefined
       reconnect.hidden = true
+      entry.hidden = false
       input.value = ''
-      toggle.textContent = 'Join game ↗'
+      toggle.textContent = 'Join game'
     }
   }) }
   document.addEventListener('visibilitychange', () => { if (document.hidden) screen.replaceChildren() })

@@ -16,36 +16,43 @@ private struct GuestView: View {
     @State private var scanError: String?
     @State private var invitationText = ""
 
-    private let paper = Color(red: 0.96, green: 0.95, blue: 0.91)
-    private let green = Color(red: 0.19, green: 0.29, blue: 0.21)
-    private let orange = Color(red: 0.80, green: 0.29, blue: 0.16)
+    private var isPlaying: Bool {
+        if case .playing = guest.phase { return true }
+        return false
+    }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                HStack {
-                    Text("here-play").font(.system(.title3, weight: .heavy))
-                    Label("Guest", systemImage: "person.fill")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Color(red: 0.54, green: 0.24, blue: 0.16))
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 5)
-                        .background(Color(red: 0.97, green: 0.90, blue: 0.86), in: Capsule())
+            VStack(alignment: .leading, spacing: Design.Size.space5) {
+                HStack(spacing: Design.Size.space3) {
+                    Wordmark()
+                    Text("Guest")
+                        .font(Design.Typeface.label)
+                        .padding(.horizontal, Design.Size.space3)
+                        .frame(minHeight: 32)
+                        .modifier(PanelModifier(radius: 16))
                     Spacer()
                     if guest.canReconnect {
-                        Button("Leave", role: .destructive) { guest.leave() }
+                        Button { guest.leave() } label: {
+                            Text("Leave").underline().frame(minHeight: Design.Size.tapMin)
+                        }
+                        .buttonStyle(.plain)
+                        .font(Design.Typeface.strong)
                     }
                 }
-                Divider()
+                .frame(minHeight: Design.Size.tapMin)
                 content
             }
-            .frame(maxWidth: 460)
-            .padding(24)
+            .frame(maxWidth: Design.Size.playerWidth)
+            .padding(.horizontal, Design.Size.space5)
+            .padding(.bottom, Design.Size.space6)
             .frame(maxWidth: .infinity)
         }
-        .background(paper.ignoresSafeArea())
-        .foregroundStyle(green)
-        .tint(green)
+        .font(Design.Typeface.body)
+        // Screens carry no color yet, so every game uses yellow.
+        .background((isPlaying ? Design.Theme.yellow : Design.Theme.app).ground.ignoresSafeArea())
+        .foregroundColor(Design.Palette.ink)
+        .tint(Design.Palette.ink)
         .preferredColorScheme(.light)
         .sheet(isPresented: $showScanner) {
             NavigationStack {
@@ -77,62 +84,59 @@ private struct GuestView: View {
         case .connecting:
             ProgressView("Verifying the host…").accessibilityIdentifier("connecting")
         case .pending(let code):
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Waiting for host approval").font(.title2.bold())
-                Text(code).font(.system(size: 46, weight: .bold, design: .monospaced))
-                    .accessibilityIdentifier("approval-code")
-                Text("Show this code to the host.")
-            }
-            .padding(24)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.white, in: RoundedRectangle(cornerRadius: 18))
+            Text("Waiting for host approval")
+                .font(Design.Typeface.title)
+                .accessibilityAddTraits(.isHeader)
+            Text(code)
+                .font(.system(size: 88, weight: .bold, design: .monospaced))
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .accessibilityIdentifier("approval-code")
+                .padding(.vertical, Design.Size.space6)
+                .frame(maxWidth: .infinity)
+                .modifier(PanelModifier(lineWidth: Design.Size.stroke))
+            Text("Show this code to the host.")
         case .playing(let screen):
             if scenePhase == .active {
-                VStack(alignment: .leading, spacing: 14) {
-                    Label("Connected", systemImage: "checkmark.circle").font(.footnote.weight(.semibold))
-                    ScreenView(screen: screen, action: guest.act)
-                }
+                ScreenView(screen: screen, action: guest.act)
             }
         case .disconnected(let detail):
-            Text(detail).font(.body)
+            Text(detail)
+                .font(Design.Typeface.strong)
+                .padding(Design.Size.space5)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .modifier(PanelModifier())
             if guest.canReconnect {
-                Button(action: guest.reconnect) {
-                    Text("Reconnect").foregroundStyle(.white)
-                }
-                .buttonStyle(.borderedProminent)
+                Button("Reconnect", action: guest.reconnect).buttonStyle(GameButtonStyle())
             }
             joinForm
         }
     }
 
     private var joinForm: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text("Join a game").font(.system(.largeTitle, weight: .heavy))
+        VStack(alignment: .leading, spacing: Design.Size.space4) {
+            Text("Join a game")
+                .font(Design.Typeface.title)
+                .accessibilityAddTraits(.isHeader)
             Text("Connect to the same Wi-Fi as the host. On a phone with mobile data, stay connected to the host’s hotspot.")
-                .foregroundStyle(green.opacity(0.8))
             if DataScannerViewController.isSupported {
-                Button { Task { await scan() } } label: {
-                    Label("Scan invitation", systemImage: "qrcode.viewfinder")
-                        .frame(maxWidth: .infinity)
-                        .foregroundStyle(.white)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
+                Button("Scan invitation") { Task { await scan() } }.buttonStyle(GameButtonStyle())
             }
-            if let scanError { Text(scanError).foregroundStyle(orange) }
+            if let scanError { Text(scanError).font(Design.Typeface.strong).foregroundColor(Design.Palette.error) }
+            Text("Or paste an invitation").font(Design.Typeface.strong)
             TextField("here-play invitation", text: $invitationText)
                 .accessibilityIdentifier("invitation")
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.plain)
+                .padding(.horizontal, Design.Size.space4)
+                .frame(minHeight: 56)
+                .modifier(PanelModifier(radius: Design.Size.radiusSm))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.join)
                 .onSubmit(join)
-            Button(action: join) {
-                Text("Join").foregroundStyle(.white)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .disabled(invitationText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Button("Join", action: join)
+                .buttonStyle(GameButtonStyle(primary: false))
+                .disabled(invitationText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             PasteButton(payloadType: String.self) { items in
                 guard let invitation = items.first else { return }
                 invitationText = ""
@@ -156,41 +160,5 @@ private struct GuestView: View {
         } else {
             scanError = "Allow camera access in Settings or paste an invitation to join."
         }
-    }
-}
-
-private struct ScreenView: View {
-    let screen: PlayerScreen
-    let action: (String) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            ForEach(Array(screen.components.enumerated()), id: \.offset) { _, component in
-                switch component {
-                case .heading(let text):
-                    Text(verbatim: text).font(.largeTitle.weight(.heavy)).accessibilityAddTraits(.isHeader)
-                case .text(let text):
-                    Text(verbatim: text)
-                case .die(let value):
-                    Image(systemName: "die.face.\(value).fill")
-                        .font(.system(size: 54))
-                        .accessibilityLabel("Rolled \(value)")
-                case .score(let label, let value):
-                    HStack {
-                        Text(verbatim: label)
-                        Spacer()
-                        Text(value, format: .number).monospacedDigit().fontWeight(.bold)
-                    }
-                case .button(let label, let id):
-                    Button { action(id) } label: {
-                        Text(verbatim: label).frame(maxWidth: .infinity).foregroundStyle(.white)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                }
-            }
-        }
-        .padding(24)
-        .background(.white, in: RoundedRectangle(cornerRadius: 18))
     }
 }
