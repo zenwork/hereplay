@@ -1,5 +1,5 @@
-import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
-import { sessionHeading } from './roles'
+import { registerPlugin, type PluginListenerHandle } from '@capacitor/core'
+import { approvalCode, button, page, paragraph, title } from './roles'
 import { renderScreen, validateScreen } from '../screens/screen'
 
 interface GuestSession {
@@ -18,123 +18,134 @@ type GuestEvent =
 
 const session = registerPlugin<GuestSession>('GuestSession')
 
-export function mountGuestPilot(root: HTMLElement) {
-  if (Capacitor.getPlatform() !== 'android') return
-  const section = document.createElement('section')
-  section.className = 'host-pilot'
-  const toggle = document.createElement('button')
-  toggle.className = 'host-toggle'
-  toggle.textContent = 'Join game ↗'
-  const panel = document.createElement('div')
-  panel.className = 'host-content'
-  panel.hidden = true
-  section.append(toggle, panel)
-  root.append(section)
-
-  const status = document.createElement('p')
-  status.setAttribute('role', 'status')
-  const screen = document.createElement('div')
-  const drop = (message: string) => { screen.replaceChildren(); status.textContent = message }
-  const reconnect = document.createElement('button')
-  reconnect.className = 'secondary'
-  reconnect.textContent = 'Reconnect'
-  reconnect.hidden = true
+export function mountJoining(root: HTMLElement, onClose: () => void): void {
   let listener: PluginListenerHandle | undefined
   let busy = false
+  let closed = false
+  let joined = false
+  const back = button('Games', () => { void close() }, 'text')
+  const { shell, content } = page(root, 'Guest', back)
+  const panel = document.createElement('div')
+  panel.className = 'actions'
+  const notice = paragraph('')
+  notice.setAttribute('role', 'status')
+  content.append(notice, panel)
 
-  async function run(action: () => Promise<void>) {
-    if (busy) return
+  const hideScreen = () => {
+    if (document.hidden && shell.dataset.theme) panel.replaceChildren()
+  }
+  document.addEventListener('visibilitychange', hideScreen)
+
+  function setJoining(message: string) {
+    delete shell.dataset.theme
+    notice.textContent = message
+    panel.replaceChildren()
+  }
+
+  async function run(operation: () => Promise<void>) {
+    if (busy || closed) return
     busy = true
-    try { await action() }
-    catch (error) { drop(error instanceof Error ? error.message : 'Connection failed.') }
-    finally { busy = false }
+    try { await operation() }
+    catch (error) {
+      showEntry(error instanceof Error ? error.message : 'Could not join the game.')
+    } finally { busy = false }
+  }
+
+  async function ensureListener() {
+    listener ??= await session.addListener('guest', update)
+  }
+
+  function showEntry(error = '') {
+    delete shell.dataset.theme
+    back.textContent = 'Games'
+    notice.textContent = error
+    const scan = button('Scan invitation', () => { void run(async () => {
+      const { invitation } = await session.scan()
+      if (invitation) await join(invitation)
+    }) }, 'primary')
+    const paste = document.createElement('details')
+    const details = document.createElement('summary')
+    details.textContent = 'Use a copied invitation'
+    const form = document.createElement('form')
+    const label = document.createElement('label')
+    label.textContent = 'Invitation'
+    const input = document.createElement('input')
+    input.required = true
+    input.maxLength = 2048
+    input.autocomplete = 'off'
+    input.spellcheck = false
+    input.placeholder = 'Paste invitation'
+    label.append(input)
+    const submit = button('Join', () => {}, 'primary')
+    submit.type = 'submit'
+    form.append(label, submit)
+    form.onsubmit = event => {
+      event.preventDefault()
+      void run(() => join(input.value.trim()))
+    }
+    paste.append(details, form)
+    panel.replaceChildren(title('Join a game'), paragraph('Join the host’s Wi-Fi, then scan their game invitation.'), scan, paste)
+  }
+
+  async function join(invitation: string) {
+    await ensureListener()
+    setJoining('Joining the game…')
+    await session.join({ invitation })
+    joined = true
   }
 
   function update(event: GuestEvent) {
-    if (panel.hidden) return
-    reconnect.hidden = event.type !== 'disconnected'
+    if (closed) return
     switch (event.type) {
       case 'pending':
-        drop('Show code ' + event.code + ' to the host for approval.')
+        setJoining('')
+        panel.append(title('Waiting for approval'), paragraph('Show this code to the host.'), approvalCode(event.code))
         break
       case 'disconnected':
-        drop(event.message)
+        delete shell.dataset.theme
+        notice.textContent = event.message
+        panel.replaceChildren(
+          button('Reconnect', () => { void run(async () => {
+            setJoining('Reconnecting…')
+            await session.reconnect()
+          }) }, 'primary'),
+          button('Use a new invitation', () => { void run(async () => {
+            await session.leave()
+            joined = false
+            showEntry()
+          }) }, 'text'),
+        )
         break
       case 'screen':
+        if (document.hidden) return
         try {
           validateScreen(event.screen)
-          if (document.hidden) return
-          status.textContent = 'Connected to the host'
-          renderScreen(screen, event.screen, action => {
+          notice.textContent = ''
+          shell.dataset.theme = 'yellow'
+          back.textContent = 'Leave'
+          renderScreen(panel, event.screen, action => {
             void session.action({ action, revision: event.revision }).catch(() => update({
-              type: 'disconnected', message: 'Reconnect to the host.',
+              type: 'disconnected', message: 'Reconnect to continue.',
             }))
           })
         } catch {
-          drop('Unsupported player screen.')
+          setJoining('This game screen could not be displayed.')
         }
         break
     }
   }
 
-  async function join(invitation: string) {
-    drop('Verifying the host…')
-    reconnect.hidden = true
-    await session.join({ invitation })
-  }
-
-  reconnect.onclick = () => { void run(async () => {
-    drop('Reconnecting…')
-    await session.reconnect()
-  }) }
-
-  const instruction = document.createElement('p')
-  instruction.textContent = 'Connect to the host’s Wi-Fi hotspot, even if 5G is available.'
-  const scan = document.createElement('button')
-  scan.className = 'primary'
-  scan.textContent = 'Scan invitation'
-  scan.onclick = () => { void run(async () => {
-    const { invitation } = await session.scan()
-    if (invitation) await join(invitation)
-  }) }
-  const form = document.createElement('form')
-  const label = document.createElement('label')
-  label.textContent = 'Or paste an invitation'
-  const input = document.createElement('input')
-  input.required = true
-  input.maxLength = 2048
-  input.autocomplete = 'off'
-  input.spellcheck = false
-  const submit = document.createElement('button')
-  submit.className = 'secondary'
-  submit.textContent = 'Join'
-  label.append(input)
-  form.append(label, submit)
-  form.onsubmit = event => {
-    event.preventDefault()
-    void run(async () => {
-      const value = input.value.trim()
-      input.value = ''
-      await join(value)
-    })
-  }
-
-  panel.append(sessionHeading('Join a game', 'Guest'), instruction, scan, form, status, reconnect, screen)
-  toggle.onclick = () => { void run(async () => {
-    if (panel.hidden) {
-      listener = await session.addListener('guest', update)
-      panel.hidden = false
-      toggle.textContent = 'Leave game'
-    } else {
-      panel.hidden = true
-      drop('')
-      await session.leave()
-      await listener?.remove()
-      listener = undefined
-      reconnect.hidden = true
-      input.value = ''
-      toggle.textContent = 'Join game ↗'
+  async function close() {
+    if (busy || closed) return
+    if (joined && !confirm('Leave this game?')) return
+    closed = true
+    document.removeEventListener('visibilitychange', hideScreen)
+    try { await session.leave() }
+    finally {
+      try { await listener?.remove() }
+      finally { onClose() }
     }
-  }) }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) screen.replaceChildren() })
+  }
+
+  showEntry()
 }

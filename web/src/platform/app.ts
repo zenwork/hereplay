@@ -10,11 +10,13 @@ export function mountApp(root: HTMLElement, games: readonly GameModule[]): () =>
     const shell = document.createElement('div')
     shell.className = 'shell catalog'
     const heading = document.createElement('h1')
+    heading.className = 'type-title'
     heading.textContent = 'Choose a game.'
     shell.append(heading)
     for (const game of games) {
       const button = document.createElement('button')
       button.className = 'catalog-game'
+      button.dataset.theme = 'yellow'
       const title = document.createElement('strong')
       title.textContent = game.title
       const description = document.createElement('span')
@@ -32,8 +34,8 @@ export function mountApp(root: HTMLElement, games: readonly GameModule[]): () =>
     const gameRoot = document.createElement('div')
     if (games.length > 1) {
       const back = document.createElement('button')
-      back.className = 'catalog-back'
-      back.textContent = '← All games'
+      back.className = 'catalog-back text'
+      back.textContent = 'All games'
       back.addEventListener('click', () => {
         if (window.confirm('Leave this game? The current game will be lost.')) showCatalog()
       })

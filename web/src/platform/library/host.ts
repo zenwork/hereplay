@@ -1,5 +1,9 @@
-import { Capacitor, registerPlugin } from '@capacitor/core'
-import { mountHotspotPilot } from '../hotspot/host'
+import { registerPlugin } from '@capacitor/core'
+import type { GameModule } from '../../games/contract'
+import { mountApp } from '../app'
+import { mountJoining } from '../hotspot/guest'
+import { mountHosting } from '../hotspot/host'
+import { button, option, page, paragraph, title } from '../hotspot/roles'
 import { renderScreen, validateScreen } from '../screens/screen'
 
 type Game = {
@@ -12,190 +16,126 @@ type Game = {
 }
 
 const library = registerPlugin<{
-  list(): Promise<{ enabled: boolean; games: Game[] }>
-  pick(): Promise<{ game?: Game; owned?: boolean }>
-  discard(): Promise<void>
-  install(options: { grantTestOwnership: boolean }): Promise<void>
+  list(): Promise<{ games: Game[]; notice?: string }>
   play(options: { gameId: string; edition: number; players: number }): Promise<{ game: Game }>
   screen(options: { seat: number }): Promise<{ screen: unknown }>
   act(options: { seat: number; action: string }): Promise<{ screen: unknown }>
   stop(): Promise<void>
 }>('GameLibrary')
 
-function button(label: string, act: () => void, primary = false) {
-  const element = document.createElement('button')
-  element.type = 'button'
-  element.textContent = label
-  element.className = primary ? 'primary' : 'secondary'
-  element.addEventListener('click', act)
-  return element
-}
+export function mountGameLibrary(root: HTMLElement, bundled: readonly GameModule[]): void {
+  function home() { void showGames() }
 
-export function mountGameLibrary(root: HTMLElement): void {
-  if (Capacitor.getPlatform() !== 'android') return
-  const section = document.createElement('section')
-  section.className = 'host-pilot'
-  const panel = document.createElement('div')
-  panel.className = 'host-content'
-  panel.hidden = true
-  const status = document.createElement('p')
-  status.setAttribute('role', 'status')
-  const content = document.createElement('div')
-  panel.append(status, content)
-  let working = false
-  let playing = false
-  let hosting = false
-
-  async function run(operation: () => Promise<void>) {
-    if (working) return
-    working = true
-    status.textContent = ''
-    try { await operation() }
-    catch (error) { status.textContent = error instanceof Error ? error.message : 'The game library could not complete the request.' }
-    finally { working = false }
-  }
-
-  const toggle = button('Game library ↗', () => {
-    void run(async () => {
-      if (panel.hidden) {
-        panel.hidden = false
-        await showLibrary()
-      } else {
-        if (hosting) {
-          content.querySelector<HTMLButtonElement>('.game-hosting > .host-toggle')?.click()
-          return
+  async function showGames() {
+    const join = button('Join game', () => mountJoining(root, home), 'text')
+    join.disabled = true
+    const { content } = page(root, undefined, join)
+    const gamesList = document.createElement('div')
+    gamesList.className = 'actions'
+    const notice = paragraph('Loading games…', 'flow-status')
+    notice.setAttribute('role', 'status')
+    content.append(title('Games'), notice, gamesList)
+    try {
+      const { games, notice: detail } = await library.list()
+      notice.textContent = detail ?? ''
+      for (const game of games) {
+        const tile = document.createElement('section')
+        tile.className = 'game-tile actions'
+        tile.dataset.theme = 'yellow'
+        const name = games.filter(other => other.gameId === game.gameId).length > 1
+          ? game.title + ' · Edition ' + game.edition : game.title
+        const players = document.createElement('select')
+        players.setAttribute('aria-label', 'Players for ' + name)
+        for (let count = game.minPlayers; count <= game.maxPlayers; count++) {
+          players.append(option(String(count), String(count)))
         }
-        if (playing && !confirm('Leave this game? This test game does not save progress.')) return
-        await library.stop()
-        await library.discard()
-        playing = false
-        panel.hidden = true
-        content.replaceChildren()
+        players.value = String(Math.max(game.minPlayers, Math.min(2, game.maxPlayers)))
+        const controls = document.createElement('div')
+        controls.className = 'game-controls'
+        const local = button('Play and pass', () => { void play(game, Number(players.value)) })
+        const host = button('Host game', () => mountHosting(root, {
+          ...game, players: Math.max(2, Number(players.value)),
+        }, home), 'primary')
+        controls.append(local)
+        if (game.maxPlayers >= 2) controls.append(host)
+        const count = document.createElement('label')
+        count.className = 'inline-choice'
+        count.append('Players', players)
+        tile.append(title(name, 'h2'), count, controls)
+        gamesList.append(tile)
       }
-    })
-  })
-  toggle.className = 'host-toggle'
-  section.append(toggle, panel)
-  root.append(section)
-
-  async function showLibrary() {
-    const { enabled, games } = await library.list()
-    content.replaceChildren()
-    const title = document.createElement('h2')
-    title.textContent = 'Game library'
-    content.append(title)
-    if (!enabled) {
-      content.append('Game package import is available in playtest builds.')
-      return
-    }
-    content.append(button('Import game package', () => { void run(importGame) }, true))
-    if (!games.length) {
-      const empty = document.createElement('p')
-      empty.textContent = 'No packages installed. Import a signed test game from Downloads.'
-      content.append(empty)
-    }
-    for (const game of games) {
-      const item = document.createElement('section')
-      item.className = 'scores'
-      const heading = document.createElement('h3')
-      heading.textContent = game.title
-      const version = document.createElement('p')
-      version.textContent = 'Edition ' + game.edition + ' · ' + game.version + ' · Ready offline'
-      const label = document.createElement('label')
-      label.textContent = 'Players'
-      const select = document.createElement('select')
-      for (let players = game.minPlayers; players <= game.maxPlayers; players++) {
-        select.append(new Option(String(players), String(players)))
-      }
-      label.append(select)
-      item.append(heading, version, label, button('Play offline', () => {
-        void run(() => startGame(game, Number(select.value)))
-      }, true))
-      if (game.maxPlayers >= 2) {
-        const host = button('Host game', () => {
-          void run(async () => {
-            hosting = true
-            content.replaceChildren()
-            mountHotspotPilot(content, {
-              ...game, players: Math.max(2, Number(select.value)), onClose: () => {
-                hosting = false
-                void showLibrary().catch(() => { status.textContent = 'Could not reopen the game library.' })
-              },
-            })
-          })
-        })
-        const updateHostLabel = () => { host.textContent = 'Host for ' + Math.max(2, Number(select.value)) + ' players' }
-        select.addEventListener('change', updateHostLabel)
-        updateHostLabel()
-        item.append(host)
-      }
-      content.append(item)
+      if (!games.length) showBundled(gamesList)
+    } catch {
+      notice.textContent = 'Could not load installed games.'
+      showBundled(gamesList)
+    } finally {
+      join.disabled = false
     }
   }
 
-  async function importGame() {
-    const { game, owned } = await library.pick()
-    if (!game) return
-    content.replaceChildren()
-    const title = document.createElement('h2')
-    title.textContent = 'Install ' + game.title
-    const detail = document.createElement('p')
-    detail.textContent = 'Edition ' + game.edition + ' · Version ' + game.version
-    content.append(title, detail)
-    const install = button(owned ? 'Install owned edition' : 'Add test ownership and install', () => {
-      void run(async () => {
-        install.disabled = true
-        status.textContent = 'Checking game package…'
-        try {
-          await library.install({ grantTestOwnership: !owned })
-          await showLibrary()
-          status.textContent = game.title + ' is ready offline.'
-        } finally { install.disabled = false }
-      })
-    }, true)
-    content.append(install, button('Cancel', () => {
-      void run(async () => { await library.discard(); await showLibrary() })
-    }))
+  function showBundled(list: HTMLElement) {
+    if (!bundled.length) return
+    const tile = document.createElement('section')
+    tile.dataset.theme = 'yellow'
+    tile.className = 'game-tile actions'
+    tile.append(title(bundled[0].title, 'h2'), button('Play and pass', () => {
+      const { content } = page(root, undefined, button('Games', () => {
+        if (!confirm('Leave this game?')) return
+        unmount()
+        home()
+      }, 'text'))
+      const unmount = mountApp(content, bundled)
+    }, 'primary'))
+    list.append(tile)
   }
 
-  async function startGame(game: Game, players: number) {
-    const result = await library.play({ gameId: game.gameId, edition: game.edition, players })
-    playing = true
-    const heading = document.createElement('h2')
-    heading.textContent = result.game.title + ' · ' + result.game.version
+  async function play(game: Game, players: number) {
+    let busy = true
+    const back = button('Games', () => {
+      if (busy || !confirm('Leave this game?')) return
+      void library.stop().then(home).catch(() => { notice.textContent = 'Could not close the game.' })
+    }, 'text')
+    const { shell, content } = page(root, undefined, back)
+    shell.dataset.theme = 'yellow'
+    const notice = paragraph('Loading game…')
+    notice.setAttribute('role', 'status')
     const screen = document.createElement('div')
     const seat = document.createElement('select')
     const label = document.createElement('label')
-    label.textContent = 'Player'
-    for (let index = 0; index < players; index++) seat.append(new Option('Player ' + (index + 1), String(index)))
-    label.append(seat)
+    label.className = 'inline-choice'
+    label.append('Player', seat)
+    for (let index = 0; index < players; index++) seat.append(option('Player ' + (index + 1), String(index)))
+    const reveal = button('Show player screen', () => {
+      const player = Number(seat.value)
+      void run(async () => { show((await library.screen({ seat: player })).screen, player) })
+    }, 'primary')
     function show(view: unknown, player: number) {
       if (Number(seat.value) !== player) return
       validateScreen(view)
       renderScreen(screen, view, action => {
-        void run(async () => {
-          const reply = await library.act({ seat: player, action })
-          show(reply.screen, player)
-        })
+        void run(async () => { show((await library.act({ seat: player, action })).screen, player) })
       })
     }
-    const reveal = button('Show player screen', () => {
-      void run(async () => {
-        const player = Number(seat.value)
-        const result = await library.screen({ seat: player })
-        show(result.screen, player)
-      })
-    }, true)
+    async function run(operation: () => Promise<void>) {
+      if (busy) return
+      busy = true
+      notice.textContent = ''
+      try { await operation() }
+      catch (error) { notice.textContent = error instanceof Error ? error.message : 'Could not play this game.' }
+      finally { busy = false }
+    }
     seat.addEventListener('change', () => screen.replaceChildren())
-    const leave = button('Back to library', () => {
-      void run(async () => {
-        if (!confirm('Leave this game? This test game does not save progress.')) return
-        await library.stop()
-        playing = false
-        await showLibrary()
-      })
-    })
-    content.replaceChildren(heading, ...(players > 1 ? [label, reveal] : []), screen, leave)
-    if (players === 1) show((await library.screen({ seat: 0 })).screen, 0)
+    content.append(notice)
+    try {
+      await library.play({ gameId: game.gameId, edition: game.edition, players })
+      notice.textContent = ''
+      if (players > 1) content.append(label, reveal)
+      content.append(screen)
+      if (players === 1) show((await library.screen({ seat: 0 })).screen, 0)
+    } catch (error) {
+      notice.textContent = error instanceof Error ? error.message : 'Could not open the game.'
+    } finally { busy = false }
   }
+
+  home()
 }

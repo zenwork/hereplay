@@ -10,7 +10,6 @@ kotlin {
     sourceSets {
         commonMain.dependencies { implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2") }
         androidMain.dependencies {
-            implementation("org.nanohttpd:nanohttpd-websocket:2.3.1")
             implementation("org.java-websocket:Java-WebSocket:1.6.0")
             implementation("com.squareup.okhttp3:okhttp:4.12.0")
             implementation("com.squareup.okhttp3:okhttp-tls:4.12.0")

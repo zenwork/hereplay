@@ -1,18 +1,13 @@
 package com.hereplay.app.library
 
-import android.content.Intent
 import android.os.Build
-import android.provider.DocumentsContract
-import androidx.activity.result.ActivityResult
 import com.getcapacitor.JSArray
 import com.getcapacitor.JSObject
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
-import com.getcapacitor.annotation.ActivityCallback
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.hereplay.app.BuildConfig
-import com.hereplay.library.GamePackage
 import com.hereplay.session.SessionGame
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -24,74 +19,56 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.File
 import java.security.SecureRandom
 
 @CapacitorPlugin(name = "GameLibrary")
 class GameLibraryPlugin : Plugin() {
-    private data class Selected(val bytes: ByteArray, val game: GamePackage)
-
     private val mutex = Mutex()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val store by lazy { GameStore(context, BuildConfig.GAME_PUBLISHER) }
     private val enabled get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
         BuildConfig.DEBUG && BuildConfig.GAME_PUBLISHER.isNotBlank()
-    private var selected: Selected? = null
     private var match: GameRuntime? = null
     private var hosted: GameRuntime? = null
 
     @PluginMethod fun list(call: PluginCall) = request(call) {
         val games = JSArray()
-        if (enabled) for (entry in store.installed()) games.put(entry.manifest.toJson())
-        JSObject().put("enabled", enabled).put("games", games)
+        val result = JSObject()
+        if (enabled) {
+            if (match == null && hosted == null) {
+                try {
+                    installPendingPackage()
+                } catch (_: TimeoutCancellationException) {
+                    result.put("notice", "The game package did not start in time.")
+                } catch (failure: CancellationException) {
+                    throw failure
+                } catch (failure: Exception) {
+                    result.put("notice", failure.message ?: "Could not install the game package.")
+                }
+            }
+            for (entry in store.installed()) games.put(entry.manifest.toJson())
+        }
+        result.put("games", games)
     }
 
-    @PluginMethod fun pick(call: PluginCall) {
-        if (!enabled) {
-            call.reject("Game import is available in signed test builds.")
-            return
-        }
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "*/*"
-            putExtra(DocumentsContract.EXTRA_INITIAL_URI,
-                DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Download"))
-        }
-        startActivityForResult(call, intent, "fileSelected")
-    }
-
-    @ActivityCallback fun fileSelected(call: PluginCall?, result: ActivityResult) {
-        if (call == null) return
-        request(call) {
-            selected = null
-            val uri = result.data?.data ?: return@request JSObject()
-            val bytes = checkNotNull(context.contentResolver.openInputStream(uri)) { "Could not open the game package." }
-                .use(store::read)
+    /** Debug builds can receive a publisher-signed package through the developer CLI. */
+    private suspend fun installPendingPackage() {
+        val pending = File(context.filesDir, "incoming-game.hereplay")
+        val staged = File(context.filesDir, "installing-game.hereplay")
+        if (!staged.isFile && !pending.renameTo(staged)) return
+        try {
+            val bytes = staged.inputStream().use(store::read)
             val game = store.verify(bytes)
-            selected = Selected(bytes, game)
             val manifest = game.manifest
-            JSObject().put("game", manifest.toJson()).put("owned", store.owns(manifest.ownershipKey))
+            GameRuntime.start(context.applicationContext, game, manifest.minPlayers, 1).use {
+                // Validate the module and its starting screens before making it playable.
+            }
+            if (!store.owns(manifest.ownershipKey)) store.grantTestOwnership(manifest.ownershipKey)
+            store.install(bytes, game)
+        } finally {
+            staged.delete()
         }
-    }
-
-    @PluginMethod fun discard(call: PluginCall) = request(call) {
-        selected = null
-        JSObject()
-    }
-
-    @PluginMethod fun install(call: PluginCall) = request(call) {
-        check(enabled)
-        check(match == null && hosted == null) { "Close the current game before installing a package." }
-        val pending = checkNotNull(selected) { "Choose a game package first." }
-        val manifest = pending.game.manifest
-        val grant = call.getBoolean("grantTestOwnership") == true
-        check(grant || store.owns(manifest.ownershipKey)) { "Own this edition before installing it." }
-        GameRuntime.start(context.applicationContext, pending.game, manifest.minPlayers, 1).use {
-            // Validate the module and its starting screens before replacing any installed version.
-        }
-        if (!store.owns(manifest.ownershipKey)) store.grantTestOwnership(manifest.ownershipKey)
-        store.install(pending.bytes, pending.game)
-        selected = null
-        JSObject()
     }
 
     @PluginMethod fun play(call: PluginCall) = request(call) {
@@ -166,7 +143,7 @@ class GameLibraryPlugin : Plugin() {
 
     override fun handleOnDestroy() {
         scope.launch {
-            mutex.withLock { match?.close(); match = null; selected = null }
+            mutex.withLock { match?.close(); match = null }
         }
     }
 

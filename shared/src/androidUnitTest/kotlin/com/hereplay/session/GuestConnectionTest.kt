@@ -165,10 +165,12 @@ class GuestConnectionTest {
         fun awaitMessage() = checkNotNull(events.poll(5, SECONDS))
         try {
             guest.connect()
-            host.approve(awaitMessage().getString("code"))
-            awaitMessage()
-            host.begin()
+            val code = awaitMessage().getString("code")
+            host.approve("invalid", startWhenReady = true)
+            assertFalse(JSONObject(host.hostState()).getBoolean("started"))
+            host.approve(code, startWhenReady = true)
             val openingRevision = awaitMessage().getInt("revision")
+            assertTrue(JSONObject(host.hostState()).getBoolean("started"))
             host.act("bid-1-3", openingRevision)
             withTimeout(5000) { inFlight.await() }
             guest.action("bid-1-5", openingRevision)

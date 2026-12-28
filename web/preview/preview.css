@@ -1,25 +1,26 @@
-.shell { max-width: 1220px }
-.guest .shell { max-width: 490px }
-.title, form { display: flex; flex-wrap: wrap; align-items: center; gap: 16px }
-.title { margin: 34px 0 }
-h1 { font-size: clamp(38px, 6vw, 64px); margin: 0 }
-form { align-items: end; margin-bottom: 28px }
-form[hidden] { display: none }
-form .primary { width: auto; padding: 14px 20px }
-label { margin: 0; flex: 1 1 100px }
-label:first-child { flex-basis: 200px }
-#seats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(290px,100%),1fr)); gap: 20px; margin-bottom: 40px }
-.card { min-width: 0; overflow-wrap: anywhere }
-.card.active { border-color: #527558; box-shadow: inset 0 4px #314936 }
-.card .primary { justify-content: center; margin-top: 20px }
-.card p { color: #666f5b; font-size: 14px; line-height: 1.5 }
-.label { text-transform: uppercase }
-a { color: #314936; text-decoration: none }
-#status { color: #44664e }
-@media (max-width: 540px) {
-  .title { margin: 20px 0 }
-  .card { padding: 20px }
-  .score { padding: 10px 0 }
-  .label { margin: 0 }
-  .dice { margin: 16px auto }
+.shell > * { max-width: 1220px; }
+.guest .shell > * { max-width: var(--player-width); }
+.title, form { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); }
+.title { margin-block: var(--space-4) var(--space-5); }
+form { align-items: end; margin-bottom: var(--space-6); }
+form .primary { width: auto; min-height: 56px; font: 700 18px/1.4 var(--font-text); }
+form label { flex: 1 1 100px; }
+form label:first-child { flex-basis: 200px; }
+.pill { font-weight: 700; }
+#seats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: var(--space-5); }
+.card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--space-4) var(--space-5) 0;
+  border: var(--stroke-thin) solid var(--ink);
+  border-radius: var(--radius-md);
+  background: var(--ground);
+  overflow: hidden;
 }
+.card.active { border-width: var(--stroke); }
+.card > div:last-child, .card .player-screen { flex: 1; display: flex; flex-direction: column; }
+.label { display: flex; justify-content: space-between; margin-bottom: var(--space-3); font: 700 15px/1.35 var(--font-text); }
+a { color: inherit; }
+#status { font: 700 15px/1.35 var(--font-text); }
+footer { padding: var(--space-5) 0 var(--space-6); font: 700 15px/1.35 var(--font-text); }

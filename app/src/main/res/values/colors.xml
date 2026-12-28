@@ -1,3 +1,5 @@
 <resources>
     <color name="app_icon_background">#ffcb1f</color>
+    <!-- The app theme's ground color in design/tokens.json. -->
+    <color name="app_ground">#eeeef0</color>
 </resources>

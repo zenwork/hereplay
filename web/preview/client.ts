@@ -1,3 +1,4 @@
+import '../src/tokens.css'
 import '../src/style.css'
 import './preview.css'
 import { renderScreen } from '../src/platform/screens/screen'
@@ -49,6 +50,7 @@ function connect() {
     for (const seat of frame.seats) {
       const card = document.createElement('section')
       card.className = 'card'
+      card.dataset.theme = 'yellow'
       const label = document.createElement('div')
       label.className = 'label'
       label.textContent = 'Player ' + seat.player

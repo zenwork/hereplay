@@ -13,6 +13,12 @@
         <key>NSAllowsLocalNetworking</key>
         <true/>
     </dict>
+    <key>UIAppFonts</key>
+    <array>
+        <string>Archivo-Medium.ttf</string>
+        <string>Archivo-Bold.ttf</string>
+        <string>ArchivoBlack-Regular.ttf</string>
+    </array>
     <key>UILaunchScreen</key>
     <dict/>
 </dict>

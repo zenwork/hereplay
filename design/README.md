@@ -19,9 +19,9 @@ Archivo and Archivo Black ship inside the apps because play works offline. The w
 
 The iPhone files are converted from the web files. The medium and bold weights have corrected internal names, because iOS finds a font by its internal name and both weights came with the same one.
 
-## Not connected yet
+## Where the tokens are used
 
-The screens still use their earlier styles. To connect them:
+- **Web:** `web/src/main.ts` and `web/preview/client.ts` import `tokens.css`. The rules in `web/src/style.css` use its values.
+- **iPhone:** `Styles.swift` and `ScreenView.swift` use `Design.swift`. The fonts are listed under `UIAppFonts` in `Info.plist`.
 
-- **Web:** import `tokens.css` in `web/src/main.ts` and `web/preview/client.ts`, then move the rules in `style.css` to the tokens.
-- **iPhone:** add `Design.swift` and the three font files to the Xcode target, and list the fonts under `UIAppFonts` in `Info.plist`.
+Player screens carry no color yet, so every game is yellow. A color per game needs a new screen format and new host and guest builds.
