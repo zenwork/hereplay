@@ -11,12 +11,14 @@ import com.getcapacitor.PermissionState
 import com.getcapacitor.annotation.CapacitorPlugin
 import com.getcapacitor.annotation.Permission
 import com.getcapacitor.annotation.PermissionCallback
+import com.hereplay.app.library.GameLibraryPlugin
 import com.hereplay.hosting.AndroidLocalNetwork
-import com.hereplay.session.SecureCounterServer
 import com.hereplay.hosting.ExistingNetwork
 import com.hereplay.hosting.HostingCoordinator
 import com.hereplay.hosting.NetworkAddress
 import com.hereplay.hosting.WifiAddresses
+import com.hereplay.session.CounterGame
+import com.hereplay.session.SecureSessionServer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -40,9 +42,7 @@ class HotspotPlugin : Plugin() {
     private val mutex = Mutex()
     private var coordinator: HostingCoordinator? = null
     private var networkMonitor: Job? = null
-    private val server = SecureCounterServer { state ->
-        scope.launch { notifyListeners("table", JSObject(state)) }
-    }
+    @Volatile private var server: SecureSessionServer? = null
     private val permission: String get() = if (Build.VERSION.SDK_INT >= 33) "nearby" else "location"
 
     @PluginMethod fun listNetworks(call: PluginCall) {
@@ -72,7 +72,7 @@ class HotspotPlugin : Plugin() {
         scope.launch {
             try {
                 val details = mutex.withLock {
-                    check(coordinator == null) { "A connection test is already running." }
+                    check(coordinator == null) { "End the current hosting session first." }
                     val address = call.getString("address")
                     val interfaceName = call.getString("interfaceName")
                     lateinit var current: HostingCoordinator
@@ -85,32 +85,55 @@ class HotspotPlugin : Plugin() {
                                 if (coordinator === current) {
                                     try { current.stop() } catch (_: Exception) { /* Still notify the UI. */ } finally {
                                         coordinator = null
+                                        server = null
                                         notifyListeners("lost", JSObject())
                                     }
                                 }
                             }
                         }
                     }
-                    current = HostingCoordinator(network, server)
+                    val gameId = call.getString("gameId")
+                    val game = if (gameId == null) CounterGame() else {
+                        val library = bridge.getPlugin("GameLibrary").instance as GameLibraryPlugin
+                        val edition = checkNotNull(call.getInt("edition"))
+                        val players = checkNotNull(call.getInt("players"))
+                        library.prepareHostedGame(gameId, edition, players)
+                    }
+                    lateinit var session: SecureSessionServer
+                    session = SecureSessionServer(game) { state ->
+                        scope.launch { if (server === session) notifyListeners("table", JSObject(state)) }
+                    }
+                    server = session
+                    current = HostingCoordinator(network, session)
                     coordinator = current
                     try {
                         val result = withTimeout(20_000) { current.start() }
                         if (mode == "existing") monitorNetwork(current, NetworkAddress(interfaceName!!, address!!))
                         result
                     }
-                    catch (error: Throwable) { coordinator = null; throw error }
+                    catch (error: Throwable) { coordinator = null; server = null; throw error }
                 }
+                val session = checkNotNull(server) { "The Wi-Fi connection stopped." }
                 call.resolve(JSObject().put("ssid", details.network.ssid).put("passphrase", details.network.passphrase)
-                    .put("invitation", server.invitation()).put("table", JSObject(server.hostState())))
+                    .put("invitation", session.invitation()).put("table", JSObject(session.hostState())))
             } catch (error: TimeoutCancellationException) {
                 call.reject("Hotspot startup timed out. Try again.")
             } catch (error: Exception) { call.reject(error.message ?: "Could not start hosting.") }
         }
     }
-    @PluginMethod fun increment(call: PluginCall) { server.increment(); call.resolve() }
-    @PluginMethod fun approve(call: PluginCall) { server.approve(call.getString("code").orEmpty()); call.resolve() }
-    @PluginMethod fun rejectGuest(call: PluginCall) { server.reject(call.getString("code").orEmpty()); call.resolve() }
-    @PluginMethod fun closeAdmission(call: PluginCall) { server.closeAdmission(); call.resolve() }
+    @PluginMethod fun act(call: PluginCall) {
+        server?.act(call.getString("action").orEmpty(), call.getInt("revision") ?: -1)
+        call.resolve()
+    }
+    @PluginMethod fun begin(call: PluginCall) {
+        try {
+            checkNotNull(server) { "Open a lobby first." }.begin()
+            call.resolve()
+        } catch (error: IllegalStateException) { call.reject(error.message ?: "Could not start the game.") }
+    }
+    @PluginMethod fun approve(call: PluginCall) { server?.approve(call.getString("code").orEmpty()); call.resolve() }
+    @PluginMethod fun rejectGuest(call: PluginCall) { server?.reject(call.getString("code").orEmpty()); call.resolve() }
+    @PluginMethod fun closeAdmission(call: PluginCall) { server?.closeAdmission(); call.resolve() }
     private fun monitorNetwork(current: HostingCoordinator, address: NetworkAddress) {
         networkMonitor?.cancel()
         networkMonitor = scope.launch {
@@ -122,6 +145,7 @@ class HotspotPlugin : Plugin() {
                         if (coordinator === current) {
                             try { current.stop() } catch (_: Exception) { /* Still notify the UI. */ } finally {
                                 coordinator = null
+                                server = null
                                 notifyListeners("lost", JSObject())
                             }
                         }
@@ -135,7 +159,7 @@ class HotspotPlugin : Plugin() {
         networkMonitor?.cancel()
         networkMonitor = null
         val current = coordinator
-        try { current?.stop() } finally { coordinator = null }
+        try { current?.stop() } finally { coordinator = null; server = null }
     }
     @PluginMethod fun stop(call: PluginCall) {
         scope.launch { try { stopHosting(); call.resolve() } catch (error: Exception) { call.reject(error.message ?: "Could not stop hosting.") } }

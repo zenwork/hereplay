@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin, type PluginListenerHandle } from '@capacitor/core'
+import { sessionHeading } from './roles'
 import { renderScreen, validateScreen } from '../screens/screen'
 
 interface GuestSession {
@@ -23,7 +24,7 @@ export function mountGuestPilot(root: HTMLElement) {
   section.className = 'host-pilot'
   const toggle = document.createElement('button')
   toggle.className = 'host-toggle'
-  toggle.textContent = 'Join test ↗'
+  toggle.textContent = 'Join game ↗'
   const panel = document.createElement('div')
   panel.className = 'host-content'
   panel.hidden = true
@@ -118,12 +119,12 @@ export function mountGuestPilot(root: HTMLElement) {
     })
   }
 
-  panel.append(instruction, scan, form, status, reconnect, screen)
+  panel.append(sessionHeading('Join a game', 'Guest'), instruction, scan, form, status, reconnect, screen)
   toggle.onclick = () => { void run(async () => {
     if (panel.hidden) {
       listener = await session.addListener('guest', update)
       panel.hidden = false
-      toggle.textContent = 'Close join test'
+      toggle.textContent = 'Leave game'
     } else {
       panel.hidden = true
       drop('')
@@ -132,7 +133,7 @@ export function mountGuestPilot(root: HTMLElement) {
       listener = undefined
       reconnect.hidden = true
       input.value = ''
-      toggle.textContent = 'Join test ↗'
+      toggle.textContent = 'Join game ↗'
     }
   }) }
   document.addEventListener('visibilitychange', () => { if (document.hidden) screen.replaceChildren() })

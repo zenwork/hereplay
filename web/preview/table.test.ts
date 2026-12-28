@@ -41,3 +41,26 @@ describe('game preview', () => {
     expect(table.frame(2).seats).toHaveLength(0)
   })
 })
+
+it('accepts choices made from the same round revision and keeps them private on the wire', () => {
+  const table = createTable({ game: 'unique-bid', players: 3, seed: 1 })
+  const initial = table.frame(2).revision
+  const before = { revision: initial, player: 1, action: 'bid-1-5' }
+  expect(table.receive(2, before)).toBe(false)
+  expect(table.receive(1, before)).toBe(true)
+  expect(table.receive(1, { ...before, action: 'bid-1-4' })).toBe(false)
+  const guest = JSON.stringify(table.frame(2))
+  expect(guest).toContain('Player 1 has bid.')
+  expect(guest).not.toContain('Your bid of 5')
+  expect(guest).not.toContain('Player 1 bid')
+  expect(table.receive(2, { revision: initial, player: 2, action: 'bid-1-4' })).toBe(true)
+  expect(table.receive(3, { revision: initial, player: 3, action: 'bid-1-3' })).toBe(true)
+  const reveal = table.frame(2)
+  expect(reveal.seats[0].screen.components).toContainEqual({ type: 'score', label: 'Player 1 bid', value: 5 })
+  expect(table.receive(3, { revision: initial, player: 3, action: 'ready-1' })).toBe(false)
+  for (let player = 1; player <= 3; player++) {
+    expect(table.receive(player, { revision: reveal.revision, player, action: 'ready-1' })).toBe(true)
+  }
+  expect(table.receive(3, { revision: reveal.revision, player: 3, action: 'bid-2-2' })).toBe(false)
+  expect(table.receive(3, { revision: table.frame(3).revision, player: 3, action: 'bid-1-2' })).toBe(false)
+})

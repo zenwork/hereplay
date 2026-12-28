@@ -25,7 +25,14 @@ internal class GameRuntime private constructor(
         return screen
     }
 
+    suspend fun views(): List<JSONObject> = List(players) { screen(it) }
+
     suspend fun act(seat: Int, action: String): JSONObject {
+        apply(seat, action)
+        return screen(seat)
+    }
+
+    suspend fun apply(seat: Int, action: String): Boolean {
         val before = screen(seat)
         val components = before.getJSONArray("components")
         require((0 until components.length()).any { index ->
@@ -34,7 +41,7 @@ internal class GameRuntime private constructor(
         }) { "Choose an action offered on your screen." }
         val accepted = evaluate("String(hereplayMatch.act($seat, ${JSONObject.quote(action)}))")
         check(accepted == "true" || accepted == "false") { "Invalid game action response." }
-        return screen(seat)
+        return accepted == "true"
     }
 
     private suspend fun evaluate(code: String): String = try {
@@ -71,13 +78,16 @@ internal class GameRuntime private constructor(
                         game.module + "\n" +
                             "const hereplayGame = HereplayPackage.default;" +
                             "const hereplayMatch = hereplayGame.start($players, $seed);" +
-                            "JSON.stringify([hereplayGame.id, hereplayGame.title, hereplayGame.minPlayers, hereplayGame.maxPlayers]);"
+                            "JSON.stringify([hereplayGame.id, hereplayGame.title, hereplayGame.minPlayers, " +
+                            "hereplayGame.maxPlayers, hereplayGame.roundScopedActions === true]);"
                     )
                     val manifest = game.manifest
                     val reported = JSONArray(setup)
-                    require(reported.length() == 4 && reported.opt(0) == manifest.gameId &&
+                    require(reported.length() == 5 && reported.opt(0) == manifest.gameId &&
                         reported.opt(1) == manifest.title && reported.opt(2) == manifest.minPlayers &&
-                        reported.opt(3) == manifest.maxPlayers) { "Game module metadata does not match its signed manifest." }
+                        reported.opt(3) == manifest.maxPlayers && reported.opt(4) == manifest.roundScopedActions) {
+                        "Game module metadata does not match its signed manifest."
+                    }
                     for (seat in 0 until players) runtime.screen(seat)
                 }
             } catch (failure: Exception) {

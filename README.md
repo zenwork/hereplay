@@ -1,6 +1,6 @@
 # here-play
 
-Project scaffold for the offline tabletop game described in [the MVP plan](plans/Offline-Game-MVP.md). The first game, Bank or roll, runs in the browser and in the Android Capacitor shell. Android includes an authenticated counter test. Connected gameplay, durable saves and release signing are planned.
+Project scaffold for the offline tabletop game described in [the MVP plan](plans/Offline-Game-MVP.md). The first game, Bank or roll, runs in the browser and in the Android Capacitor shell. The Android host can play Bank or Roll with installed Android and iPhone guests. Durable saves and release signing are planned.
 
 The planned architecture uses a [generic guest app](specs/game-platform.md), [authenticated local connections](specs/connectivity.md) and [independently downloadable host games](specs/game-library.md). The standalone game registry and Android counter describe the current prototype.
 
@@ -37,7 +37,7 @@ Create `web/src/games/<id>/preview.ts` with a default export implementing [Previ
 3. Select **Play offline**, with one or more players. For pass-and-play, choose a seat and select **Show player screen** after handing over the phone.
 4. Run `make game-package GAME_VERSION=1.1.0` to build an update. Transfer and import the new file, then select **Install owned edition**. You can edit the game rules before building the update. Keep the same host and guest builds.
 
-The playtest library uses local test ownership and accepts signed single-module packages. Android 8 or later and a WebView that supports JavaScript sandbox limits are required for package play. The bundled Bank or Roll and counter still run through their existing screens. Package play currently covers solo and pass-and-play. The catalogue, store purchases, saved matches and connected play for packaged games are planned.
+The playtest library uses local test ownership and accepts signed single-module packages. Android 8 or later and a WebView that supports JavaScript sandbox limits are required for package play. The catalogue, store purchases and saved matches are planned.
 
 ## Build
 
@@ -83,7 +83,7 @@ The debug APK provides both roles. Install the same build on the host and each A
 
 1. On the host, turn on your personal hotspot in Android settings. Open **Connection test**, choose its local address if several are listed and tap **Start connection test**. For an app-managed network, choose **Create an offline hotspot** and give the app permission.
 2. Join that Wi-Fi network on the guest phone, even if mobile data is available. For the temporary network, use the Wi-Fi QR and stay connected if the phone reports there is no internet.
-3. On the guest, tap **Join test** and **Scan invitation**, then point the camera at the host's Hereplay QR code. **Copy invitation** and **Or paste an invitation** also support manual testing. Invitations expire after five minutes.
+3. On the guest, tap **Join game** and **Scan invitation**, then point the camera at the host's Hereplay QR code. **Copy invitation** and **Or paste an invitation** also support manual testing. Invitations expire after five minutes.
 4. Compare the guest code on both screens. Approve that code on the host, then tap **Add one** on either phone and check the counter on both.
 5. Stop accepting new guests once everyone is in. Background and reopen the guest, then select **Reconnect** and check that it restores the same seat. End the connection test on the host to invalidate every invitation and seat. A personal hotspot stays on.
 
@@ -91,15 +91,23 @@ The guest binds the connection to the Wi-Fi interface and verifies the session c
 
 The [connectivity spec](specs/connectivity.md) lists checks for offline operation, a second host model, mixed Android and iPhone guests and the target of ten phones.
 
-## Join the Android host from the iPhone simulator
+## Play a hosted game from the iPhone simulator
 
 1. Run `make ios` and keep Hereplay open in the simulator.
-2. Start **Connection test** on Android using version 0.4.1 or later. For the simulator, the Mac and phone can share an existing Wi-Fi network. Select the phone's Wi-Fi address. To test the personal hotspot, join it from the Mac before opening the invitation.
+2. On the Android host using version 0.6.0 or later, open **Game library**, find an installed Bank or Roll package and select **Host for 2 players**. Confirm the host network and select **Open lobby**. The Mac and phone can share an existing Wi-Fi network. Select the phone's Wi-Fi address for that network. To test the personal hotspot, join it from the Mac first.
 3. Connect the Android host by USB with debugging authorised. Keep the full Hereplay invitation QR visible and run `make ios-copy-invite`. The command copies the invitation to the Mac and simulator clipboards. It defaults to one connected Android phone and the booted simulator. Use `ANDROID_SERIAL` or `IOS_SIMULATOR_ID` to select a device when needed.
-4. Select **Paste** in the iPhone guest. If iOS asks to allow local network access, allow it. Compare the code shown by the iPhone with the code on the host and approve it there.
-5. Select **Add one** on each device and check the counter on the other. If the simulator guest moves to the background, select **Reconnect** when it returns to restore its seat.
+4. Select **Paste** in the iPhone guest. If iOS asks to allow local network access, allow it. Compare the approval code on the iPhone and the host, then approve it on Android. Select **Start game** once both players are connected.
+5. The OPPO is Player 1. Roll and bank or roll a 1 to pass the turn to the iPhone. If the iPhone guest moves to the background, select **Reconnect** when it returns to restore its seat. End the game and open a new lobby to play again.
 
-The iPhone guest uses the same counter protocol as the Android guest. A physical iPhone can scan the invitation when camera access is available.
+A physical iPhone can scan the invitation with camera access. The counter remains available through **Connection test**. Bank or Roll games in this playtest live in memory until the host ends the session.
+
+## Playtest Unique Bid
+
+Run `make preview`, select **Unique Bid**, and start with 2–10 players. Use the laptop dashboard to test every seat or open individual player views to check what each receives.
+
+For an Android host and iPhone guest, build the package with `make game-package GAME=unique-bid`. Import `build/game-packages/unique-bid-1.0.0.hereplay` on an Android host running 0.7.0 or later. Select **Host for 2 players** in the game library and follow the same invitation steps as Bank or Roll. The installed guest uses the existing screen format.
+
+Each player starts with cards 1–5. Choose one unused card per round. A submitted card stays visible to its owner and hidden from the other players until everyone has bid. The highest value played exactly once earns a point. Select **Ready for next round** after reviewing the reveal. The highest score after five rounds wins, with shared ties.
 
 ### Historical browser experiment · testing offline DNS
 

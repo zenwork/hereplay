@@ -6,6 +6,8 @@ export interface PreviewGame {
   title: string
   minPlayers: number
   maxPlayers: number
+  /** Opt in when each decision window has distinct action IDs and permits different seats to act together. */
+  roundScopedActions?: true
   start(players: number, seed: number): {
     screen(seat: number): PlayerScreen
     act(seat: number, action: string): boolean

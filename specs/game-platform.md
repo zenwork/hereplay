@@ -34,6 +34,8 @@ interface Game<State, Move, View, Options> {
 4. Serialize accepted moves, persist before acknowledgement and send fresh screens. Ignore duplicates and stale turns. For simultaneous bids, allow each eligible seat to commit once in the same open round even if another seat's commit advanced the revision. Reveal only when the rules allow it.
 5. After reconnecting, replace the screen with the latest approved seat view. Discard stale messages. Never transmit the move history to reconstruct a guest's screen.
 
+The current session prototype supports round-scoped action IDs for games that declare this capability in their signed package. A seat may submit from an earlier screen revision only while its exact action has remained available since that revision. The host queues at most one move per seat and checks it again before applying it. Each bidding and reveal phase uses distinct IDs for the current round. Turn-based games use the current revision for every move.
+
 Example screen for **Bank or roll** before adding the session envelope
 
 ```json

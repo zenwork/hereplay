@@ -1,8 +1,13 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+const table = {
+  started: true, accepting: true, pending: [], players: 10, connected: 1, revision: 0,
+  screen: { schema: 1, components: [{ type: 'button', label: 'Add one', action: 'increment' }] },
+}
+
 const mocks = vi.hoisted(() => ({
-  start: vi.fn(), stop: vi.fn(), increment: vi.fn(), addListener: vi.fn(), listNetworks: vi.fn(), qr: vi.fn(), remove: vi.fn(),
+  start: vi.fn(), stop: vi.fn(), act: vi.fn(), addListener: vi.fn(), listNetworks: vi.fn(), qr: vi.fn(), remove: vi.fn(),
 }))
 vi.mock('@capacitor/core', () => ({ Capacitor: { getPlatform: () => 'android' }, registerPlugin: () => mocks }))
 vi.mock('qrcode', () => ({ default: { toDataURL: mocks.qr } }))
@@ -29,7 +34,7 @@ async function openPanel() {
 
 describe('hotspot pilot', () => {
   it('uses the existing hotspot by default and only displays a game QR code', async () => {
-    mocks.start.mockResolvedValue({ ssid: '', passphrase: '', invitation: 'hereplay:invite-one', table: { value: 0, accepting: true, pending: [] } })
+    mocks.start.mockResolvedValue({ ssid: '', passphrase: '', invitation: 'hereplay:invite-one', table })
     const root = await openPanel()
     expect(root.textContent).toContain('Every player must join that hotspot, even if their phone has 5G or mobile data.')
     expect(root.textContent).toContain('encrypted connection')
@@ -45,7 +50,7 @@ describe('hotspot pilot', () => {
     await vi.waitFor(() => expect(mocks.stop).toHaveBeenCalledOnce())
   })
   it('offers an app-created hotspot as an alternative with separate QR codes', async () => {
-    mocks.start.mockResolvedValue({ ssid: 'table;test', passphrase: 'secret', invitation: 'hereplay:invite-two', table: { value: 0, accepting: true, pending: [] } })
+    mocks.start.mockResolvedValue({ ssid: 'table;test', passphrase: 'secret', invitation: 'hereplay:invite-two', table })
     const root = await openPanel()
     const mode = root.querySelector<HTMLSelectElement>('select')!
     mode.value = 'offline'; mode.dispatchEvent(new Event('change'))

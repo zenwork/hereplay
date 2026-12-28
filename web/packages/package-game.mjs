@@ -66,6 +66,7 @@ if (gameId === '--key-only') {
     hostApi: 1, screenSchema: 1, saveFormat: 1,
     minPlayers: metadata.minPlayers, maxPlayers: metadata.maxPlayers,
     entry: 'game.js', bytes: script.length, sha256: createHash('sha256').update(script).digest('hex'),
+    ...(metadata.roundScopedActions === true ? { roundScopedActions: true } : {}),
   }
   const bytes = Buffer.from(JSON.stringify(manifest))
   const privateKey = await testKey()
