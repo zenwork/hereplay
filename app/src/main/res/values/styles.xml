@@ -1,1 +1,11 @@
-<resources><style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar"><item name="android:windowLightStatusBar">true</item><item name="android:statusBarColor">#eeeef0</item><item name="android:navigationBarColor">#eeeef0</item><item name="android:windowLightNavigationBar">true</item></style></resources>
+<resources>
+    <style name="AppTheme" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowBackground">@color/app_ground</item>
+        <item name="android:statusBarColor">@color/app_ground</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">@color/app_ground</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+    <!-- Capacitor switches to this theme when it starts. Its own version has a black status bar. -->
+    <style name="AppTheme.NoActionBar" parent="AppTheme" />
+</resources>
