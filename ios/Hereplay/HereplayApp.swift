@@ -24,7 +24,7 @@ private struct GuestView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 HStack {
-                    Text("Hereplay").font(.system(.title3, weight: .heavy))
+                    Text("here-play").font(.system(.title3, weight: .heavy))
                     Label("Guest", systemImage: "person.fill")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(Color(red: 0.54, green: 0.24, blue: 0.16))

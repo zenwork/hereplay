@@ -83,7 +83,7 @@ The debug APK provides both roles. Install the same build on the host and each A
 
 1. On the host, turn on your personal hotspot in Android settings. Open **Connection test**, choose its local address if several are listed and tap **Start connection test**. For an app-managed network, choose **Create an offline hotspot** and give the app permission.
 2. Join that Wi-Fi network on the guest phone, even if mobile data is available. For the temporary network, use the Wi-Fi QR and stay connected if the phone reports there is no internet.
-3. On the guest, tap **Join game** and **Scan invitation**, then point the camera at the host's Hereplay QR code. **Copy invitation** and **Or paste an invitation** also support manual testing. Invitations expire after five minutes.
+3. On the guest, tap **Join game** and **Scan invitation**, then point the camera at the host's here-play QR code. **Copy invitation** and **Or paste an invitation** also support manual testing. Invitations expire after five minutes.
 4. Compare the guest code on both screens. Approve that code on the host, then tap **Add one** on either phone and check the counter on both.
 5. Stop accepting new guests once everyone is in. Background and reopen the guest, then select **Reconnect** and check that it restores the same seat. End the connection test on the host to invalidate every invitation and seat. A personal hotspot stays on.
 
@@ -93,9 +93,9 @@ The [connectivity spec](specs/connectivity.md) lists checks for offline operatio
 
 ## Play a hosted game from the iPhone simulator
 
-1. Run `make ios` and keep Hereplay open in the simulator.
+1. Run `make ios` and keep here-play open in the simulator.
 2. On the Android host using version 0.6.0 or later, open **Game library**, find an installed Bank or Roll package and select **Host for 2 players**. Confirm the host network and select **Open lobby**. The Mac and phone can share an existing Wi-Fi network. Select the phone's Wi-Fi address for that network. To test the personal hotspot, join it from the Mac first.
-3. Connect the Android host by USB with debugging authorised. Keep the full Hereplay invitation QR visible and run `make ios-copy-invite`. The command copies the invitation to the Mac and simulator clipboards. It defaults to one connected Android phone and the booted simulator. Use `ANDROID_SERIAL` or `IOS_SIMULATOR_ID` to select a device when needed.
+3. Connect the Android host by USB with debugging authorised. Keep the full here-play invitation QR visible and run `make ios-copy-invite`. The command copies the invitation to the Mac and simulator clipboards. It defaults to one connected Android phone and the booted simulator. Use `ANDROID_SERIAL` or `IOS_SIMULATOR_ID` to select a device when needed.
 4. Select **Paste** in the iPhone guest. If iOS asks to allow local network access, allow it. Compare the approval code on the iPhone and the host, then approve it on Android. Select **Start game** once both players are connected.
 5. The OPPO is Player 1. Roll and bank or roll a 1 to pass the turn to the iPhone. If the iPhone guest moves to the background, select **Reconnect** when it returns to restore its seat. End the game and open a new lobby to play again.
 
