@@ -29,8 +29,8 @@ help:
 	  'make android-playtest  Build and verify a versioned debug-signed APK' \
 	  'make android        Install and start on a connected Android device' \
 	  'make android-sdk    Install SDK packages (licenses prompted interactively)' \
-	  'make android-avd    Create the Hereplay emulator' \
-	  'make emulator       Start the emulator and launch Hereplay' \
+	  'make android-avd    Create the here-play emulator' \
+	  'make emulator       Start the emulator and launch here-play' \
 	  'make ios            Build and launch the iPhone guest in Simulator' \
 	  'make ios-copy-invite  Copy a visible Android host QR to the simulator clipboard' \
 	  'make ios-check      Compile the shared iOS simulator library' \

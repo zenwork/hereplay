@@ -44,11 +44,11 @@ if [ "$attempts" -ge 150 ]; then
   exit 1
 fi
 
-echo "Installing and starting Hereplay on $serial..."
+echo "Installing and starting here-play on $serial..."
 ANDROID_SERIAL="$serial" JAVA_HOME="${GRADLE_JAVA_HOME:?Set GRADLE_JAVA_HOME to a compatible JDK}" ./gradlew :app:installDebug
 "$ADB" -s "$serial" shell am start -n com.hereplay.app/.MainActivity
 if [ -n "${emulator_pid:-}" ]; then
-  echo 'Hereplay is running. Close the emulator or press Ctrl+C to stop it.'
+  echo 'here-play is running. Close the emulator or press Ctrl+C to stop it.'
   trap 'kill "$emulator_pid" 2>/dev/null || true' INT TERM
   wait "$emulator_pid"
 fi

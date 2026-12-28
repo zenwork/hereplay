@@ -59,9 +59,9 @@ Example screen for **Bank or roll** before adding the session envelope
 
 ## Independent game development
 
-The developer must be able to run rules, preview all seats, change games and repeat seeded matches on a laptop without building or installing either app. A real Android phone connected by USB debugging must be able to play one selected seat in its browser with no hotspot or installed Hereplay software. Use the same rules, screen schema and renderer as the game under test. Keep the developer dashboard and its unrestricted seat controls on the laptop.
+The developer must be able to run rules, preview all seats, change games and repeat seeded matches on a laptop without building or installing either app. A real Android phone connected by USB debugging must be able to play one selected seat in its browser with no hotspot or installed here-play software. Use the same rules, screen schema and renderer as the game under test. Keep the developer dashboard and its unrestricted seat controls on the laptop.
 
-The [developer workflow](../README.md#develop-games-without-installing-hereplay) uses local source modules and synthetic test data. Its trusted loopback transport is separate from the installed guest connection and cannot establish production security or hotspot performance.
+The [developer workflow](../README.md#develop-games-without-installing-here-play) uses local source modules and synthetic test data. Its trusted loopback transport is separate from the installed guest connection and cannot establish production security or hotspot performance.
 
 ## Acceptance
 

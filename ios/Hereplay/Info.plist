@@ -2,10 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>CFBundleDisplayName</key>
+    <string>here-play</string>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>Hereplay connects to your game host on the same Wi-Fi network.</string>
+    <string>here-play connects to your game host on the same Wi-Fi network.</string>
     <key>NSCameraUsageDescription</key>
-    <string>Hereplay uses the camera to scan your host’s invitation.</string>
+    <string>here-play uses the camera to scan your host’s invitation.</string>
     <key>NSAppTransportSecurity</key>
     <dict>
         <key>NSAllowsLocalNetworking</key>

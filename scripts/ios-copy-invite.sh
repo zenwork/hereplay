@@ -11,7 +11,7 @@ fi
 "$adb" "$@" get-state >/dev/null
 invitation=$("$adb" "$@" exec-out screencap -p | xcrun swift scripts/read-hereplay-qr.swift)
 if [ -z "$invitation" ]; then
-  echo 'Show the entire Hereplay invitation QR on the Android host screen and try again.' >&2
+  echo 'Show the entire here-play invitation QR on the Android host screen and try again.' >&2
   exit 1
 fi
 printf '%s' "$invitation" | pbcopy

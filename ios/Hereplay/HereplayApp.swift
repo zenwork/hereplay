@@ -114,7 +114,7 @@ private struct GuestView: View {
                 .controlSize(.large)
             }
             if let scanError { Text(scanError).foregroundStyle(orange) }
-            TextField("Hereplay invitation", text: $invitationText)
+            TextField("here-play invitation", text: $invitationText)
                 .accessibilityIdentifier("invitation")
                 .textFieldStyle(.roundedBorder)
                 .textInputAutocapitalization(.never)

@@ -1,6 +1,6 @@
 {
   "appId": "com.hereplay.app",
-  "appName": "Hereplay",
+  "appName": "here-play",
   "webDir": "dist",
   "android": { "path": ".." }
 }

@@ -1,6 +1,6 @@
 # Host game library and purchases
 
-A host can add a game or update an installed game independently of the Hereplay app. Once a game is ready, the host can start, pause, resume and replay it indefinitely offline. Guests join free through the [generic renderer](game-platform.md).
+A host can add a game or update an installed game independently of the here-play app. Once a game is ready, the host can start, pause, resume and replay it indefinitely offline. Guests join free through the [generic renderer](game-platform.md).
 
 ## What the host buys
 
@@ -11,13 +11,13 @@ A host can add a game or update an installed game independently of the Hereplay 
 | Decline 2.0 | None | Keep playing 1.x, including new matches and existing saves. |
 | Buy 2.0 | One optional payment | Add the new major edition alongside 1.x. Ownership of 1.x remains intact. |
 | Restore or download an owned edition again | None | Recover the purchase through the original store and reinstall that edition. |
-| Join another host's game | None | No game purchase, catalogue download or Hereplay account. |
+| Join another host's game | None | No game purchase, catalogue download or here-play account. |
 
 No subscriptions, expiry, renewal checks, per-session charges or per-seat fees. A platform app update does not constitute a paid game edition. Show the edition, price, compatibility and included updates before purchase. Distinguish **Buy**, **Download**, **Update free**, **Buy new edition** and **Play offline**. Never purchase or replace an edition automatically.
 
 ## Online preparation and offline play
 
-- **Online on request.** The host opens the catalogue to acquire, restore or update a game. Use the platform store for payment. Verify the purchase, store durable local proof of ownership and download the complete package. A store account may be required for this step. No separate Hereplay sign-in is required.
+- **Online on request.** The host opens the catalogue to acquire, restore or update a game. Use the platform store for payment. Verify the purchase, store durable local proof of ownership and download the complete package. A store account may be required for this step. No separate here-play sign-in is required.
 - **Offline by default.** Open the installed library from local storage. Check package integrity, compatibility, assets and ownership locally. **Ready offline** means all are present. No startup catalogue refresh, recurring licence validation, remote assets, analytics or server clock. The game must work through a reboot, a long absence from the internet and an unavailable store.
 - **Recovery.** If a purchase completes and the download fails, show **Retry download** without charging again. Restoring after app data loss or device replacement is an online acquisition step. Restoring purchases does not restore local saves. Cross-store transfer is outside the MVP.
 
@@ -38,7 +38,7 @@ Keep four decisions separate.
 | Host runtime API and guest screen requirements | Check the installed host before activation and guest capabilities before play. A new edition need not change either API. |
 | Save format version | Validate restored state using the original package. Keep save data separate from purchase records. |
 
-Each Hereplay-published package contains a signed manifest, a compiled TypeScript game module and all required assets. The manifest identifies the game, edition, version, entry point, compatibility requirements, save format and file sizes and digests. The host verifies publisher authenticity independently of purchase ownership. Never send the module or purchase proof to guests.
+Each here-play-published package contains a signed manifest, a compiled TypeScript game module and all required assets. The manifest identifies the game, edition, version, entry point, compatibility requirements, save format and file sizes and digests. The host verifies publisher authenticity independently of purchase ownership. Never send the module or purchase proof to guests.
 
 The first playtest format carries a single bundled JavaScript module with its size and digest in the signed manifest. The Android test host imports the package through the system file chooser. It verifies the signature with a publisher key set when the host is built. The test host records ownership separately and uses Android's isolated JavaScript runtime with heap, response size and execution limits. Asset packaging and the online catalogue are subsequent work.
 

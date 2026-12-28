@@ -1,4 +1,4 @@
-# Hereplay
+# here-play
 
 Project scaffold for the offline tabletop game described in [the MVP plan](plans/Offline-Game-MVP.md). The first game, Bank or roll, runs in the browser and in the Android Capacitor shell. Android includes an authenticated counter test. Connected gameplay, durable saves and release signing are planned.
 
@@ -10,7 +10,7 @@ The planned architecture uses a [generic guest app](specs/game-platform.md), [au
 - Node.js 20.19+, 22.12+, or 24+ and npm for the web project.
 - macOS with a working Xcode installation and an iOS simulator runtime for the iOS placeholder app.
 
-## Develop games without installing Hereplay
+## Develop games without installing here-play
 
 Run `make setup` once with Node.js and npm. Choose one preview command at a time.
 

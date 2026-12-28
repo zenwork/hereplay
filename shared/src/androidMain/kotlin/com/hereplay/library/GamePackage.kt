@@ -70,7 +70,7 @@ class PackageVerifier(publisher: String) {
         val manifest = JSONObject(signedManifest.toString(Charsets.UTF_8))
         require(manifest.int("format") == 1 && manifest.int("hostApi") == 1 &&
             manifest.int("screenSchema") == 1 && manifest.int("saveFormat") == 1 &&
-            manifest.getString("entry") == "game.js") { "This package requires a different Hereplay runtime." }
+            manifest.getString("entry") == "game.js") { "This package requires a different here-play runtime." }
         val gameId = manifest.getString("gameId")
         val title = manifest.getString("title")
         val version = manifest.getString("version")
