@@ -20,9 +20,16 @@ print(items[-1]["identifier"] if items else "")')
   fi
   IOS_SIMULATOR_ID=$(xcrun simctl create 'Hereplay iPhone' com.apple.CoreSimulator.SimDeviceType.iPhone-17 "$runtime")
 fi
-xcrun simctl boot "$IOS_SIMULATOR_ID" 2>/dev/null || true
-open -a Simulator
 xcrun simctl bootstatus "$IOS_SIMULATOR_ID" -b
+device_hub="$(dirname "$DEVELOPER_DIR")/Applications/DeviceHub.app"
+simulator="$DEVELOPER_DIR/Applications/Simulator.app"
+if [ -d "$device_hub" ]; then
+  open -a "$device_hub" --args -CurrentDeviceUDID "$IOS_SIMULATOR_ID"
+elif [ -d "$simulator" ]; then
+  open -a "$simulator" --args -CurrentDeviceUDID "$IOS_SIMULATOR_ID"
+else
+  open -a Simulator
+fi
 xcodebuild -project ios/Hereplay.xcodeproj -target Hereplay -configuration Debug -sdk iphonesimulator SYMROOT="$PWD/ios/build" CODE_SIGNING_ALLOWED=NO build
 xcrun simctl install "$IOS_SIMULATOR_ID" "$PWD/ios/build/Debug-iphonesimulator/Hereplay.app"
 xcrun simctl launch "$IOS_SIMULATOR_ID" com.hereplay.app

@@ -1,4 +1,4 @@
-.PHONY: help setup web web-build web-sync android-build android-playtest android android-sdk android-avd emulator ios ios-check test
+.PHONY: help setup web preview preview-usb web-build web-sync android-build android-playtest android android-sdk android-avd emulator ios ios-check test
 
 ANDROID_HOME ?= $(HOME)/Library/Android/sdk
 export ANDROID_HOME
@@ -11,6 +11,7 @@ ANDROID_IMAGE ?= system-images;android-35;google_apis;arm64-v8a
 # Override GRADLE_JAVA_HOME if JDK 21 is installed elsewhere.
 GRADLE_JAVA_HOME ?= $(or $(shell /usr/libexec/java_home -v 21 2>/dev/null),$(JAVA_HOME))
 GRADLE = JAVA_HOME="$(GRADLE_JAVA_HOME)" ./gradlew
+SEAT ?= 2
 VERSION_CODE ?= 1
 VERSION_NAME ?= 0.1.0
 
@@ -18,6 +19,8 @@ help:
 	@printf '%s\n' \
 	  'make setup          Install web dependencies' \
 	  'make web            Start the web development server' \
+	  'make preview        Play all seats on the laptop at http://127.0.0.1:4174' \
+	  'make preview-usb    Also open Android guest in browser (SEAT=2 by default)' \
 	  'make web-build      Type-check and build the web project' \
 	  'make android-build  Build the Android debug APK' \
 	  'make android-playtest  Build and verify a versioned debug-signed APK' \
@@ -34,6 +37,12 @@ setup:
 
 web:
 	npm run dev --prefix web
+
+preview:
+	cd web && node preview/serve.mjs
+
+preview-usb:
+	cd web && ADB="$(ADB)" SEAT="$(SEAT)" node preview/serve.mjs --usb
 
 web-build:
 	npm run build --prefix web

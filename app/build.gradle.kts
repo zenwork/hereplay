@@ -1,8 +1,12 @@
-plugins { id("com.android.application") }
+plugins { id("com.android.application"); kotlin("android") }
 
 android {
     namespace = "com.hereplay.app"
     compileSdk = 35
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
     defaultConfig {
         applicationId = "com.hereplay.app"
         minSdk = 24
@@ -16,4 +20,6 @@ dependencies {
     implementation(project(":shared"))
     implementation(project(":capacitor-android"))
     implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 }

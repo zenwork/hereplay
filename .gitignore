@@ -238,6 +238,7 @@ replay_pid*
 
 # Local Android and Gradle configuration
 .gradle/
+.kotlin/
 **/build/
 local.properties
 *.keystore

@@ -39,7 +39,11 @@ export function apply(state: GameState, seat: string, move: Move, options: Optio
 }
 
 export function view(state: GameState, seat: string) {
-  if (seat !== String(state.seat)) return null
+  const myTurn = seat === String(state.seat) && !state.finished
   const high = Math.max(...state.scores)
-  return { ...state, canBank: state.turnTotal > 0 && !state.finished, winners: state.finished ? state.scores.flatMap((score, index) => score === high ? [index] : []) : [] }
+  return {
+    scores: [...state.scores], seat: state.seat, round: state.round, turnTotal: state.turnTotal,
+    lastRoll: state.lastRoll, finished: state.finished, myTurn, canBank: myTurn && state.turnTotal > 0,
+    winners: state.finished ? state.scores.flatMap((score, index) => score === high ? [index] : []) : [],
+  }
 }
