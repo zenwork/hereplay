@@ -1,20 +1,32 @@
 import SwiftUI
 
+private struct CompactGameLayout: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var compactGameLayout: Bool {
+        get { self[CompactGameLayout.self] }
+        set { self[CompactGameLayout.self] = newValue }
+    }
+}
+
 /// Big buttons: black for the main action, white for the rest, dashed when unavailable.
 struct GameButtonStyle: ButtonStyle {
     var primary = true
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.compactGameLayout) private var compact
 
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: Design.Size.radiusMd)
         let filled = primary && isEnabled
         configuration.label
-            .font(Design.Typeface.button)
+            .font(compact ? .custom("ArchivoBlack-Regular", size: 18, relativeTo: .headline) : Design.Typeface.button)
             .multilineTextAlignment(.center)
             .foregroundColor(filled ? Design.Palette.onInk : Design.Palette.ink)
             .padding(.horizontal, Design.Size.space4)
-            .padding(.vertical, Design.Size.space3)
-            .frame(maxWidth: .infinity, minHeight: Design.Size.buttonHeight)
+            .padding(.vertical, compact ? Design.Size.space2 : Design.Size.space3)
+            .frame(maxWidth: .infinity, minHeight: compact ? Design.Size.tapMin : Design.Size.buttonHeight)
             .background(shape.fill(background))
             .overlay(shape.strokeBorder(Design.Palette.ink, style: outline))
             .contentShape(shape)
@@ -87,6 +99,7 @@ private struct PinShape: Shape {
 
 struct DieFace: View {
     let value: Int
+    @Environment(\.compactGameLayout) private var compact
 
     private static let pips: [Int: [CGPoint]] = [
         1: [CGPoint(x: 50, y: 50)],
@@ -116,7 +129,7 @@ struct DieFace: View {
             .frame(width: side, height: side)
         }
         .aspectRatio(1, contentMode: .fit)
-        .frame(minWidth: 96, maxWidth: 160)
+        .frame(minWidth: compact ? 64 : 96, maxWidth: compact ? 108 : 160)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Rolled \(value)")
     }

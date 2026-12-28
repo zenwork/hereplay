@@ -42,27 +42,6 @@ fun seatMessage(title: String, player: Int, message: String): JSONObject = JSONO
         .put(JSONObject().put("type", "text").put("text", "You are Player $player"))
         .put(JSONObject().put("type", "text").put("text", message)))
 
-class CounterGame : SessionGame {
-    override val title = "Connection test"
-    override val usesLobby = false
-    override val initialScreens get() = screens()
-    private var value = 0
-
-    override suspend fun move(seat: Int, action: String): List<JSONObject>? {
-        if (action != "increment" || value == Int.MAX_VALUE) return null
-        value++
-        return screens()
-    }
-
-    private fun screens() = List(10) { seat ->
-        JSONObject().put("schema", 1).put("components", JSONArray()
-            .put(JSONObject().put("type", "heading").put("text", title))
-            .put(JSONObject().put("type", "text").put("text", "You are Player ${seat + 1}"))
-            .put(JSONObject().put("type", "score").put("label", "Counter").put("value", value))
-            .put(JSONObject().put("type", "button").put("label", "Add one").put("action", "increment")))
-    }
-}
-
 class SecureSessionServer(
     private val game: SessionGame,
     private val onChange: (String) -> Unit,
@@ -81,7 +60,7 @@ class SecureSessionServer(
     fun hostState(): String = checkNotNull(server).hostState()
     fun act(action: String, revision: Int) { server?.hostAction(action, revision) }
     fun begin() { checkNotNull(server).begin() }
-    fun approve(code: String) { server?.approve(code) }
+    fun approve(code: String, startWhenReady: Boolean = false) { server?.approve(code, startWhenReady) }
     fun reject(code: String) { server?.reject(code) }
     fun closeAdmission() { server?.closeAdmission() }
 
@@ -159,7 +138,7 @@ class SecureSessionServer(
             revise()
         }
 
-        @Synchronized fun approve(code: String) {
+        @Synchronized fun approve(code: String, startWhenReady: Boolean) {
             if (stopped || (game.usesLobby && started)) return
             val socket = peers.entries.firstOrNull { it.value == code }?.key ?: return
             if (!socket.isOpen) return
@@ -168,8 +147,11 @@ class SecureSessionServer(
             seats[seat] = connection
             peers[socket] = null
             reply(socket, JSONObject().put("type", "approved").put("credential", connection.credential))
-            sendScreen(socket, seat)
-            publish()
+            if (startWhenReady && game.usesLobby && allPlayersConnected()) begin()
+            else {
+                sendScreen(socket, seat)
+                publish()
+            }
         }
 
         @Synchronized fun reject(code: String) {

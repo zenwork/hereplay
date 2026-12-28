@@ -17,7 +17,6 @@ import com.hereplay.hosting.ExistingNetwork
 import com.hereplay.hosting.HostingCoordinator
 import com.hereplay.hosting.NetworkAddress
 import com.hereplay.hosting.WifiAddresses
-import com.hereplay.session.CounterGame
 import com.hereplay.session.SecureSessionServer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -92,13 +91,11 @@ class HotspotPlugin : Plugin() {
                             }
                         }
                     }
-                    val gameId = call.getString("gameId")
-                    val game = if (gameId == null) CounterGame() else {
-                        val library = bridge.getPlugin("GameLibrary").instance as GameLibraryPlugin
-                        val edition = checkNotNull(call.getInt("edition"))
-                        val players = checkNotNull(call.getInt("players"))
-                        library.prepareHostedGame(gameId, edition, players)
-                    }
+                    val gameId = checkNotNull(call.getString("gameId")) { "Select a game to host." }
+                    val library = bridge.getPlugin("GameLibrary").instance as GameLibraryPlugin
+                    val edition = checkNotNull(call.getInt("edition"))
+                    val players = checkNotNull(call.getInt("players"))
+                    val game = library.prepareHostedGame(gameId, edition, players)
                     lateinit var session: SecureSessionServer
                     session = SecureSessionServer(game) { state ->
                         scope.launch { if (server === session) notifyListeners("table", JSObject(state)) }
@@ -131,9 +128,11 @@ class HotspotPlugin : Plugin() {
             call.resolve()
         } catch (error: IllegalStateException) { call.reject(error.message ?: "Could not start the game.") }
     }
-    @PluginMethod fun approve(call: PluginCall) { server?.approve(call.getString("code").orEmpty()); call.resolve() }
+    @PluginMethod fun approve(call: PluginCall) {
+        server?.approve(call.getString("code").orEmpty(), call.getBoolean("startWhenReady") == true)
+        call.resolve()
+    }
     @PluginMethod fun rejectGuest(call: PluginCall) { server?.reject(call.getString("code").orEmpty()); call.resolve() }
-    @PluginMethod fun closeAdmission(call: PluginCall) { server?.closeAdmission(); call.resolve() }
     private fun monitorNetwork(current: HostingCoordinator, address: NetworkAddress) {
         networkMonitor?.cancel()
         networkMonitor = scope.launch {

@@ -34,7 +34,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   color: var(--ink);
   cursor: not-allowed;
 }
-.text, .host-toggle {
+.text {
   min-height: var(--tap-min);
   padding: 0;
   border: 0;
@@ -62,7 +62,7 @@ select, input {
 
 /* Pages */
 .shell { min-height: 100vh; padding: 0 var(--space-5); background: var(--ground); }
-.shell > *, .host-pilot > * { max-width: var(--player-width); margin-inline: auto; }
+.shell > * { max-width: var(--player-width); margin-inline: auto; }
 header { display: flex; align-items: center; justify-content: space-between; min-height: 64px; }
 .wordmark { display: flex; align-items: center; gap: var(--space-2); font: 400 24px/1 var(--font-display); letter-spacing: -.03em; }
 .wordmark svg { height: 32px; overflow: visible; }
@@ -84,45 +84,46 @@ main { display: grid; gap: var(--space-5); padding: var(--space-3) 0 var(--space
 .catalog-game strong { font: 400 24px/1.15 var(--font-display); }
 .catalog-back { display: block; margin: 0 var(--space-5); }
 
-/* Hosting, joining and the library open one at a time and take over the page. */
-.host-bar { display: flex; flex-wrap: wrap; column-gap: var(--space-5); padding: 0 var(--space-5); }
-.host-bar .host-toggle { font-size: 15px; }
+/* Games, hosting and joining each use one scrollable page. */
+.flow-shell {
+  min-height: 100dvh;
+  padding-inline: max(var(--space-4), env(safe-area-inset-left)) max(var(--space-4), env(safe-area-inset-right));
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.flow-shell > header { justify-content: flex-start; gap: var(--space-2) var(--space-3); flex-wrap: wrap; min-height: var(--tap-min); }
+.flow-shell > header > button { margin-inline-start: auto; }
+.flow-shell > header > .wordmark { min-width: 0; }
+.flow-shell main { min-width: 0; overflow-wrap: anywhere; }
 .actions:empty { display: none; }
-.host-pilot { background: var(--ground); }
-.host-pilot:has(> .host-content:not([hidden])) {
-  flex: 1 0 100%;
-  min-width: 0;
-  min-height: 100vh;
-  margin: 0 calc(-1 * var(--space-5));
-  padding: 0 var(--space-5);
-}
-.host-pilot:has(> .host-content:not([hidden])) > .host-toggle { display: block; width: 100%; }
-.host-pilot:has(.game-hosting) > .host-toggle { display: none !important; }
-.host-bar:has(> .host-pilot > .host-content:not([hidden])) > .host-pilot:has(> .host-content[hidden]),
-.host-bar:has(> .host-pilot > .host-content:not([hidden])) + * { display: none; }
-.host-content {
+.flow-status { font-weight: 700; }
+.game-controls {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-5);
-  padding: var(--space-3) 0 var(--space-6);
-  overflow-wrap: anywhere;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr));
+  gap: var(--space-2);
 }
-.host-content img {
+.inline-choice {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.inline-choice select { width: auto; max-width: 100%; }
+.invite { justify-items: start; }
+.invite img {
   display: block;
   justify-self: center;
-  width: 100%;
-  max-width: 350px;
+  width: min(100%, 240px, max(144px, 40svh));
+  height: auto;
   padding: var(--space-2);
-  border: var(--stroke) solid var(--ink);
-  border-radius: var(--radius-md);
+  border: var(--stroke-thin) solid var(--ink);
+  border-radius: var(--radius-sm);
   background: var(--surface);
   image-rendering: pixelated;
 }
-.host-content img:not(.game-invitation) { max-width: 240px; }
-.session-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
-.session-heading h2 { min-width: 0; }
-/* During a game the screen has its own heading, so only the badge stays. */
-.session-heading--playing h2 { display: none; }
+.invite details img { margin-inline: auto; }
+summary { min-height: var(--tap-min); font-weight: 700; cursor: pointer; padding-block: var(--space-3); }
+details > :not(summary) { margin-top: var(--space-2); }
 .session-role {
   flex: none;
   display: inline-flex;
@@ -136,7 +137,7 @@ main { display: grid; gap: var(--space-5); padding: var(--space-3) 0 var(--space
 .session-role--host { background: var(--ink); color: var(--on-ink); }
 .session-role--guest { background: var(--surface); color: var(--ink); }
 .approval-code {
-  font: 700 clamp(64px, 22vw, 88px)/1.2 var(--font-mono);
+  font: 700 clamp(32px, 13vw, 60px)/1.2 var(--font-mono);
   text-align: center;
   overflow-wrap: normal;
 }
@@ -147,11 +148,6 @@ main { display: grid; gap: var(--space-5); padding: var(--space-3) 0 var(--space
   border-radius: var(--radius-md);
   background: var(--surface);
 }
-.seat-count { display: flex; align-items: center; gap: var(--space-3); font-weight: 700; }
-.seat-count > span { display: flex; flex-wrap: wrap; gap: 6px; }
-.seat-count i { width: 22px; height: 22px; border: var(--stroke) solid var(--ink); border-radius: var(--radius-pill); background: var(--surface); }
-.seat-count i.filled { background: var(--ink); }
-
 /* Player screens */
 .player-screen { display: flex; flex-direction: column; gap: var(--space-4); overflow-wrap: anywhere; }
 .player-screen h2:first-child + p { font-weight: 700; }
@@ -192,3 +188,45 @@ main { display: grid; gap: var(--space-5); padding: var(--space-3) 0 var(--space
 .scoreboard--many { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-1) var(--space-6); }
 .scoreboard--many > div { display: flex; justify-content: space-between; align-items: baseline; }
 .scoreboard--many dd { font-size: 24px; line-height: 1.15; }
+
+
+/* The display sizes are ceilings. The layout uses less space on a phone,
+   while all controls retain a full-size touch target and can wrap. */
+@media (max-width: 600px), (max-height: 650px) {
+  :root {
+    --button-height: 48px;
+    --space-5: 16px;
+    --space-6: 20px;
+    --radius-md: 16px;
+  }
+  body { font-size: clamp(16px, 4.5vw, 18px); }
+  .type-display { font-size: clamp(30px, 9vw, 44px); }
+  .type-title { font-size: clamp(26px, 7.5vw, 34px); }
+  .type-section { font-size: clamp(19px, 5vw, 24px); }
+  .wordmark { font-size: clamp(18px, 5.5vw, 24px); }
+  .wordmark svg { height: 26px; flex: none; }
+  .primary, .secondary { font-size: clamp(16px, 4.5vw, 21px); padding: var(--space-2) var(--space-3); }
+  select, input { min-height: var(--tap-min); padding-inline: var(--space-3); font-size: 16px; }
+  .panel, .game-tile, .catalog-game { padding: var(--space-4); }
+  .player-screen { gap: var(--space-3); }
+  .die { min-width: 68px; max-width: min(33vw, 114px); }
+  .total { min-width: 0; }
+  .total strong { font-size: clamp(44px, 15vw, 76px); }
+  .total--long strong { font-size: clamp(30px, 9vw, 52px); }
+  .scoreboard dd { font-size: clamp(22px, 7vw, 31px); }
+}
+.player-screen .actions:has(> button:nth-child(3)) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 126px), 1fr));
+}
+@media (min-width: 540px) and (max-height: 450px) {
+  .flow-shell main { gap: var(--space-3); padding-top: var(--space-2); }
+  .invite--existing {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+  .invite--existing .game-invitation {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    width: min(184px, 55svh);
+  }
+}

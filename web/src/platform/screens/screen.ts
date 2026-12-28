@@ -115,5 +115,8 @@ export function renderScreen(root: HTMLElement, screen: PlayerScreen, act: (acti
       }
     }
   }
+  for (const group of view.querySelectorAll('.actions')) {
+    if (group.childElementCount >= 3) group.firstElementChild?.classList.replace('primary', 'secondary')
+  }
   root.append(view)
 }

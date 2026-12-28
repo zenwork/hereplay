@@ -4,9 +4,16 @@ import SwiftUI
 struct ScreenView: View {
     let screen: PlayerScreen
     let action: (String) -> Void
+    @Environment(\.compactGameLayout) private var compact
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private struct Choice {
+        let label: String
+        let action: String
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Design.Size.space4) {
+        VStack(alignment: .leading, spacing: compact ? Design.Size.space3 : Design.Size.space4) {
             ForEach(Array(sections.enumerated()), id: \.offset) { _, section in
                 view(for: section)
             }
@@ -27,6 +34,7 @@ struct ScreenView: View {
         case rows([Score])
         case scoreboard([Score])
         case button(label: String, action: String, primary: Bool)
+        case choices([Choice])
     }
 
     /// A run of scores is the scoreboard at the end of a screen, one big total on its own, or plain rows.
@@ -51,8 +59,20 @@ struct ScreenView: View {
             case .die(let value):
                 result.append(.turn(die: value, total: nil))
             case .button(let label, let id):
-                result.append(.button(label: label, action: id, primary: !hasButton))
-                hasButton = true
+                var choices = [Choice(label: label, action: id)]
+                while index < screen.components.count, case let .button(label, action) = screen.components[index] {
+                    choices.append(Choice(label: label, action: action))
+                    index += 1
+                }
+                if choices.count >= 3 {
+                    result.append(.choices(choices))
+                    hasButton = true
+                } else {
+                    for choice in choices {
+                        result.append(.button(label: choice.label, action: choice.action, primary: !hasButton))
+                        hasButton = true
+                    }
+                }
             case .score(let label, let value):
                 var run = [Score(label: label, value: value)]
                 while index < screen.components.count, case let .score(label, value) = screen.components[index] {
@@ -77,7 +97,7 @@ struct ScreenView: View {
         switch section {
         case .heading(let text, let first):
             Text(verbatim: text)
-                .font(first ? (text.count <= 12 ? Design.Typeface.display : Design.Typeface.title) : Design.Typeface.section)
+                .font(first ? (compact ? Design.Typeface.title : (text.count <= 12 ? Design.Typeface.display : Design.Typeface.title)) : Design.Typeface.section)
                 .minimumScaleFactor(0.6)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
@@ -114,13 +134,21 @@ struct ScreenView: View {
         case .button(let label, let id, let primary):
             Button { action(id) } label: { Text(verbatim: label) }
                 .buttonStyle(GameButtonStyle(primary: primary))
+        case .choices(let choices):
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Design.Size.space2),
+                                     count: typeSize.isAccessibilitySize ? 1 : 2), spacing: Design.Size.space2) {
+                ForEach(Array(choices.enumerated()), id: \.offset) { _, choice in
+                    Button { action(choice.action) } label: { Text(verbatim: choice.label) }
+                        .buttonStyle(GameButtonStyle(primary: false))
+                }
+            }
         }
     }
 
     private func total(_ score: Score, alignment: HorizontalAlignment) -> some View {
         VStack(alignment: alignment, spacing: 0) {
             Text(score.value, format: .number)
-                .font(Design.Typeface.total)
+                .font(compact ? .custom("ArchivoBlack-Regular", size: 72, relativeTo: .largeTitle) : Design.Typeface.total)
                 .lineLimit(1)
                 .minimumScaleFactor(0.4)
             Text(verbatim: score.label).font(Design.Typeface.strong)
@@ -155,6 +183,5 @@ struct ScreenView: View {
         .padding(.horizontal, Design.Size.space5)
         .padding(.vertical, Design.Size.space4)
         .background(Design.Palette.ink)
-        .padding(.horizontal, -Design.Size.space5)
     }
 }

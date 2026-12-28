@@ -1,80 +1,100 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const table = {
-  started: true, accepting: true, pending: [], players: 10, connected: 1, revision: 0,
-  screen: { schema: 1, components: [{ type: 'button', label: 'Add one', action: 'increment' }] },
+const mocks = vi.hoisted(() => ({
+  start: vi.fn(), stop: vi.fn(), act: vi.fn(), approve: vi.fn(), addListener: vi.fn(),
+  listNetworks: vi.fn(), qr: vi.fn(), remove: vi.fn(),
+}))
+
+vi.mock('@capacitor/core', () => ({ registerPlugin: () => mocks }))
+vi.mock('qrcode', () => ({ default: { toDataURL: mocks.qr } }))
+
+import { mountHosting } from './host'
+
+const network = { interfaceName: 'ap0', address: '192.168.43.1' }
+const game = { gameId: 'unique-bid', edition: 1, players: 2, title: 'Unique Bid' }
+const lobby = {
+  started: false, pending: [], players: 2, connected: 1, revision: 0,
+  screen: { schema: 1, components: [{ type: 'text', text: 'Waiting' }] },
 }
 
-const mocks = vi.hoisted(() => ({
-  start: vi.fn(), stop: vi.fn(), act: vi.fn(), addListener: vi.fn(), listNetworks: vi.fn(), qr: vi.fn(), remove: vi.fn(),
-}))
-vi.mock('@capacitor/core', () => ({ Capacitor: { getPlatform: () => 'android' }, registerPlugin: () => mocks }))
-vi.mock('qrcode', () => ({ default: { toDataURL: mocks.qr } }))
-import { mountHotspotPilot } from './host'
-
 beforeEach(() => {
-  vi.clearAllMocks()
+  vi.resetAllMocks()
+  mocks.listNetworks.mockResolvedValue({ networks: [network] })
   mocks.addListener.mockResolvedValue({ remove: mocks.remove })
-  mocks.listNetworks.mockResolvedValue({ networks: [{ interfaceName: 'ap0', address: '192.168.43.1' }] })
-  mocks.remove.mockResolvedValue(undefined)
   mocks.stop.mockResolvedValue(undefined)
+  mocks.approve.mockResolvedValue(undefined)
   mocks.qr.mockResolvedValue('data:image/png;base64,')
+  mocks.start.mockResolvedValue({ ssid: '', passphrase: '', invitation: 'hereplay:invite', table: lobby })
 })
 afterEach(() => { document.body.replaceChildren(); vi.unstubAllGlobals() })
 
-async function openPanel() {
+function mount() {
   const root = document.createElement('div')
+  const close = vi.fn()
   document.body.append(root)
-  mountHotspotPilot(root)
-  root.querySelector<HTMLButtonElement>('.host-toggle')!.click()
-  await vi.waitFor(() => expect(root.textContent).toContain('ap0 · 192.168.43.1'))
-  return root
+  mountHosting(root, game, close)
+  return { root, close }
+}
+function control(root: HTMLElement, label: string) {
+  const match = [...root.querySelectorAll('button')].find(element => element.textContent === label)
+  if (!match) throw new Error('Missing control ' + label)
+  return match
 }
 
-describe('hotspot pilot', () => {
-  it('uses the existing hotspot by default and only displays a game QR code', async () => {
-    mocks.start.mockResolvedValue({ ssid: '', passphrase: '', invitation: 'hereplay:invite-one', table })
-    const root = await openPanel()
-    expect(root.textContent).toContain('Every player must join that hotspot, even if their phone has 5G or mobile data.')
-    expect(root.textContent).toContain('encrypted connection')
-    root.querySelector<HTMLButtonElement>('.primary')!.click()
-    await vi.waitFor(() => expect(root.textContent).toContain('Connection test ready'))
-    expect(mocks.start).toHaveBeenCalledWith({ mode: 'existing', interfaceName: 'ap0', address: '192.168.43.1' })
-    expect(mocks.qr).toHaveBeenCalledOnce()
-    expect(mocks.qr).toHaveBeenCalledWith('hereplay:invite-one', expect.objectContaining({ width: 360 }))
-    expect(root.textContent).toContain('Every player must join your hotspot, even if their phone has 5G or mobile data.')
-    expect(root.textContent).not.toContain('Password:')
-    vi.stubGlobal('confirm', () => true)
-    root.querySelector<HTMLButtonElement>('.host-toggle')!.click()
-    await vi.waitFor(() => expect(mocks.stop).toHaveBeenCalledOnce())
+describe('hosting a game', () => {
+  it('opens the lobby on a single network and closes from the Games link', async () => {
+    const { root, close } = mount()
+    await vi.waitFor(() => expect(root.querySelectorAll('.game-invitation')).toHaveLength(1))
+    expect(mocks.start).toHaveBeenCalledExactlyOnceWith({
+      mode: 'existing', ...network, gameId: game.gameId, edition: 1, players: 2,
+    })
+    expect(root.querySelector('select')).toBeNull()
+    expect(root.textContent).toContain('Invite players')
+    control(root, 'Games').click()
+    await vi.waitFor(() => expect(close).toHaveBeenCalledOnce())
+    expect(mocks.stop).toHaveBeenCalledOnce()
   })
-  it('offers an app-created hotspot as an alternative with separate QR codes', async () => {
-    mocks.start.mockResolvedValue({ ssid: 'table;test', passphrase: 'secret', invitation: 'hereplay:invite-two', table })
-    const root = await openPanel()
-    const mode = root.querySelector<HTMLSelectElement>('select')!
-    mode.value = 'offline'; mode.dispatchEvent(new Event('change'))
-    root.querySelector<HTMLButtonElement>('.primary')!.click()
-    await vi.waitFor(() => expect(root.textContent).toContain('Connection test ready'))
-    expect(mocks.start).toHaveBeenCalledWith({ mode: 'offline' })
-    expect(mocks.qr).toHaveBeenCalledWith('WIFI:T:WPA;S:table\\;test;P:secret;;')
-    expect(root.querySelectorAll('img')).toHaveLength(2)
-  })
-  it('requires an explicit selection when several addresses exist', async () => {
-    mocks.listNetworks.mockResolvedValue({ networks: [{ interfaceName: 'wlan0', address: '192.168.1.2' }, { interfaceName: 'ap0', address: '192.168.43.1' }] })
-    const root = await openPanel()
-    root.querySelector<HTMLButtonElement>('.primary')!.click()
-    expect(root.textContent).toContain('Select your hotspot address before starting.')
+
+  it('requires a network choice only when there are several', async () => {
+    mocks.listNetworks.mockResolvedValue({ networks: [network, { interfaceName: 'wlan0', address: '192.168.1.2' }] })
+    const { root } = mount()
+    await vi.waitFor(() => expect(root.querySelector('select')).toBeTruthy())
     expect(mocks.start).not.toHaveBeenCalled()
+    root.querySelector('select')!.value = '1'
+    control(root, 'Continue').click()
+    await vi.waitFor(() => expect(mocks.start).toHaveBeenCalledWith(expect.objectContaining({ address: '192.168.1.2' })))
   })
-  it('reports a denied permission and removes listeners', async () => {
-    mocks.start.mockRejectedValue(new Error('Wi-Fi permission was denied.'))
-    const root = await openPanel()
-    const mode = root.querySelector<HTMLSelectElement>('select')!
-    mode.value = 'offline'; mode.dispatchEvent(new Event('change'))
-    root.querySelector<HTMLButtonElement>('.primary')!.click()
+
+  it('offers a temporary hotspot as an alternative and shows two QR codes', async () => {
+    mocks.listNetworks.mockResolvedValue({ networks: [] })
+    mocks.start.mockResolvedValue({ ssid: 'Temporary', passphrase: 'secret', invitation: 'hereplay:invite', table: lobby })
+    const { root } = mount()
+    await vi.waitFor(() => expect(root.querySelector('details')).toBeTruthy())
+    control(root, 'Create a temporary hotspot').click()
+    await vi.waitFor(() => expect(root.querySelectorAll('img')).toHaveLength(2))
+    expect(mocks.start).toHaveBeenCalledWith(expect.objectContaining({ mode: 'offline' }))
+    expect(root.textContent).toContain('1. Join Temporary')
+  })
+
+  it('offers approval and start together when the last guest requests a seat', async () => {
+    const { root } = mount()
+    await vi.waitFor(() => expect(root.querySelector('.game-invitation')).toBeTruthy())
+    const listener = mocks.addListener.mock.calls.find(([event]) => event === 'table')?.[1]
+    listener({ ...lobby, pending: ['aB12'] })
+    control(root, 'Approve and start').click()
+    expect(mocks.approve).toHaveBeenCalledWith({ code: 'aB12', startWhenReady: true })
+    listener({ ...lobby, pending: [], connected: 2, started: true })
+    expect(root.querySelector('.invite')).toHaveProperty('hidden', true)
+    expect(control(root, 'End game')).toBeTruthy()
+  })
+
+  it('lets the host retry when a network cannot be opened', async () => {
+    mocks.start.mockRejectedValueOnce(new Error('Wi-Fi permission was denied.'))
+    const { root } = mount()
     await vi.waitFor(() => expect(root.textContent).toContain('Wi-Fi permission was denied.'))
     expect(mocks.remove).toHaveBeenCalledTimes(2)
-    expect(root.textContent).toContain('Solo and pass-and-play remain available.')
+    control(root, 'Try again').click()
+    await vi.waitFor(() => expect(root.querySelector('.game-invitation')).toBeTruthy())
   })
 })
