@@ -14,6 +14,7 @@ kotlin {
             implementation("org.java-websocket:Java-WebSocket:1.6.0")
             implementation("com.squareup.okhttp3:okhttp:4.12.0")
             implementation("com.squareup.okhttp3:okhttp-tls:4.12.0")
+            implementation("org.bouncycastle:bcpkix-jdk15to18:1.87")
         }
         androidUnitTest.dependencies {
             implementation("com.squareup.okhttp3:okhttp:4.12.0")

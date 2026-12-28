@@ -14,6 +14,7 @@ import kotlin.test.assertNull
 class GuestConnectionTest {
     @Test fun invitationAcceptsLocalAddressAndRejectsPublicOrMalformedAddresses() {
         val cert = sessionCertificate("192.168.10.1").certificate
+        assertEquals(listOf("1.3.6.1.5.5.7.3.1"), cert.extendedKeyUsage)
         val invitation = Invitation("192.168.10.1", 4174, secret(12), secret(), cert)
         assertEquals(invitation.encode(), Invitation.parse(invitation.encode()).encode())
         for (address in listOf("example.com", "8.8.8.8", "127.0.0.1", "192.168.01.1", "192.168.999.1")) {

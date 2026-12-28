@@ -42,7 +42,7 @@ Run `make` to list available commands. Run `make setup` once to install web depe
 
 With JDK 21 and the Android SDK configured, run `make android-build` to create a debug APK, or connect a device or start an emulator and run `make android` to install and launch it. The latter requires `adb` on your PATH or `ANDROID_HOME` set; override it with `make android ADB=/path/to/adb` if needed. When multiple devices are connected, set `ANDROID_SERIAL` to select one.
 
-On an Apple Silicon Mac with Xcode and an installed iOS simulator runtime, run `make ios` to build and launch the iOS placeholder. Set `IOS_SIMULATOR_ID` to select a specific simulator, or `DEVELOPER_DIR` if Xcode is installed elsewhere. The iOS shell is not yet connected to the shared Kotlin library or web UI. `make ios-check` checks the shared simulator library, and `make test` runs shared Kotlin tests.
+On an Apple Silicon Mac with Xcode and an installed iOS simulator runtime, run `make ios` to build and launch the iPhone guest. Set `IOS_SIMULATOR_ID` to select a specific simulator, or `DEVELOPER_DIR` if Xcode is installed elsewhere. `make ios-check` checks the shared simulator library, and `make test` runs shared Kotlin tests.
 
 On macOS the Makefile selects JDK 21 for Gradle even if another JDK is active in your shell. Set `GRADLE_JAVA_HOME` to override the selection. On other systems, set `JAVA_HOME` or `GRADLE_JAVA_HOME` to a compatible JDK.
 
@@ -81,6 +81,16 @@ The debug APK provides both roles. Install the same build on the host and each A
 The guest binds the connection to the Wi-Fi interface and verifies the session certificate supplied in the QR code. The desktop USB preview and the [archived browser experiment](plans/trusted-local-https.md) use separate transports.
 
 The [connectivity spec](specs/connectivity.md) lists checks for offline operation, a second host model, mixed Android and iPhone guests and the target of ten phones.
+
+## Join the Android host from the iPhone simulator
+
+1. Run `make ios` and keep Hereplay open in the simulator.
+2. Start **Connection test** on Android using version 0.4.1 or later. For the simulator, the Mac and phone can share an existing Wi-Fi network. Select the phone's Wi-Fi address. To test the personal hotspot, join it from the Mac before opening the invitation.
+3. Connect the Android host by USB with debugging authorised. Keep the full Hereplay invitation QR visible and run `make ios-copy-invite`. The command copies the invitation to the Mac and simulator clipboards. It defaults to one connected Android phone and the booted simulator. Use `ANDROID_SERIAL` or `IOS_SIMULATOR_ID` to select a device when needed.
+4. Select **Paste** in the iPhone guest. If iOS asks to allow local network access, allow it. Compare the code shown by the iPhone with the code on the host and approve it there.
+5. Select **Add one** on each device and check the counter on the other. If the simulator guest moves to the background, select **Reconnect** when it returns to restore its seat.
+
+The iPhone guest uses the same counter protocol as the Android guest. A physical iPhone can scan the invitation when camera access is available.
 
 ### Historical browser experiment · testing offline DNS
 

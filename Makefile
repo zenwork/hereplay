@@ -1,4 +1,4 @@
-.PHONY: help setup web preview preview-usb web-build web-sync android-build android-playtest android android-sdk android-avd emulator ios ios-check test
+.PHONY: help setup web preview preview-usb web-build web-sync android-build android-playtest android android-sdk android-avd emulator ios ios-copy-invite ios-check test
 
 ANDROID_HOME ?= $(HOME)/Library/Android/sdk
 export ANDROID_HOME
@@ -28,7 +28,8 @@ help:
 	  'make android-sdk    Install SDK packages (licenses prompted interactively)' \
 	  'make android-avd    Create the Hereplay emulator' \
 	  'make emulator       Start the emulator and launch Hereplay' \
-	  'make ios            Build and launch the iOS placeholder in Simulator' \
+	  'make ios            Build and launch the iPhone guest in Simulator' \
+	  'make ios-copy-invite  Copy a visible Android host QR to the simulator clipboard' \
 	  'make ios-check      Compile the shared iOS simulator library' \
 	  'make test           Run shared Kotlin tests'
 
@@ -73,6 +74,9 @@ emulator: web-sync
 
 ios:
 	./scripts/ios-simulator.sh
+
+ios-copy-invite:
+	ADB="$(ADB)" ./scripts/ios-copy-invite.sh
 
 ios-check:
 	$(GRADLE) :shared:compileKotlinIosSimulatorArm64

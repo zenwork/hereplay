@@ -4,8 +4,23 @@ import okhttp3.tls.HeldCertificate
 import okhttp3.tls.decodeCertificatePem
 import okio.ByteString.Companion.decodeBase64
 import okio.ByteString.Companion.toByteString
+import org.bouncycastle.asn1.x500.X500Name
+import org.bouncycastle.asn1.x509.ExtendedKeyUsage
+import org.bouncycastle.asn1.x509.Extension
+import org.bouncycastle.asn1.x509.GeneralName
+import org.bouncycastle.asn1.x509.GeneralNames
+import org.bouncycastle.asn1.x509.KeyPurposeId
+import org.bouncycastle.asn1.x509.KeyUsage
+import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
+import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
+import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
+import java.math.BigInteger
+import java.security.KeyPairGenerator
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
+import java.security.spec.ECGenParameterSpec
+import java.util.Date
+import java.util.concurrent.TimeUnit
 
 internal fun secret(size: Int = 24): String =
     ByteArray(size).also(SecureRandom()::nextBytes).toByteString().base64Url()
@@ -54,9 +69,23 @@ internal class Invitation(
     }
 }
 
-internal fun sessionCertificate(address: String): HeldCertificate = HeldCertificate.Builder()
-    .ecdsa256()
-    .commonName("Hereplay Session")
-    .addSubjectAlternativeName(address)
-    .duration(1, java.util.concurrent.TimeUnit.DAYS)
-    .build()
+internal fun sessionCertificate(address: String): HeldCertificate {
+    val generator = KeyPairGenerator.getInstance("EC")
+    generator.initialize(ECGenParameterSpec("secp256r1"))
+    val keys = generator.generateKeyPair()
+    val name = X500Name("CN=Hereplay Session")
+    val now = System.currentTimeMillis()
+    val certificate = JcaX509v3CertificateBuilder(
+        name,
+        BigInteger(159, SecureRandom()).setBit(158),
+        Date(now - TimeUnit.MINUTES.toMillis(5)),
+        Date(now + TimeUnit.DAYS.toMillis(1)),
+        name,
+        keys.public,
+    )
+        .addExtension(Extension.subjectAlternativeName, false, GeneralNames(GeneralName(GeneralName.iPAddress, address)))
+        .addExtension(Extension.keyUsage, true, KeyUsage(KeyUsage.digitalSignature))
+        .addExtension(Extension.extendedKeyUsage, false, ExtendedKeyUsage(KeyPurposeId.id_kp_serverAuth))
+        .build(JcaContentSignerBuilder("SHA256withECDSA").build(keys.private))
+    return HeldCertificate(keys, JcaX509CertificateConverter().getCertificate(certificate))
+}
