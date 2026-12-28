@@ -57,6 +57,8 @@ struct Wordmark: View {
             }
             .frame(width: 24, height: 24)
             .offset(y: -2)
+            // The turned die and its outline are wider than the square it is drawn from.
+            .frame(width: 30, height: 32)
             .accessibilityHidden(true)
             Text("here-play").font(Design.Typeface.section)
         }

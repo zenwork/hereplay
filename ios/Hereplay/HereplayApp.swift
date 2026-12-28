@@ -123,7 +123,7 @@ private struct GuestView: View {
                 Button("Scan invitation") { Task { await scan() } }.buttonStyle(GameButtonStyle())
             }
             if let scanError { Text(scanError).font(Design.Typeface.strong).foregroundColor(Design.Palette.error) }
-            Text("Or paste an invitation").font(Design.Typeface.strong)
+            Text(DataScannerViewController.isSupported ? "Or paste an invitation" : "Paste an invitation").font(Design.Typeface.strong)
             TextField("here-play invitation", text: $invitationText)
                 .accessibilityIdentifier("invitation")
                 .textFieldStyle(.plain)
