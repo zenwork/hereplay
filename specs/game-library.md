@@ -40,6 +40,8 @@ Keep four decisions separate.
 
 Each Hereplay-published package contains a signed manifest, a compiled TypeScript game module and all required assets. The manifest identifies the game, edition, version, entry point, compatibility requirements, save format and file sizes and digests. The host verifies publisher authenticity independently of purchase ownership. Never send the module or purchase proof to guests.
 
+The first playtest format carries a single bundled JavaScript module with its size and digest in the signed manifest. The Android test host imports the package through the system file chooser. It verifies the signature with a publisher key set when the host is built. The test host records ownership separately and uses Android's isolated JavaScript runtime with heap, response size and execution limits. Asset packaging and the online catalogue are subsequent work.
+
 Run downloaded game logic in a restricted interpreter with a small data-only interface. Keep native plugins, the Capacitor bridge, network, filesystem, payment and device APIs outside its reach. The host app supplies state and inputs and validates returned data. Bound execution time and memory. No downloaded native binaries or changes to the app shell.
 
 ## Safe installation and saves

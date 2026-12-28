@@ -1,5 +1,6 @@
 import './style.css'
 import { games } from './games/registry'
+import { mountGameLibrary } from './platform/library/host'
 import { mountApp } from './platform/app'
 import { mountGuestPilot } from './platform/hotspot/guest'
 import { mountHotspotPilot } from './platform/hotspot/host'
@@ -11,3 +12,4 @@ root.append(hostRoot, appRoot)
 mountApp(appRoot, games)
 mountHotspotPilot(hostRoot)
 mountGuestPilot(hostRoot)
+mountGameLibrary(hostRoot)

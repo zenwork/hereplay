@@ -1,4 +1,4 @@
-.PHONY: help setup web preview preview-usb web-build web-sync android-build android-playtest android android-sdk android-avd emulator ios ios-copy-invite ios-check test
+.PHONY: help setup game-signing game-package web preview preview-usb web-build web-sync android-build android-playtest android android-sdk android-avd emulator ios ios-copy-invite ios-check test
 
 ANDROID_HOME ?= $(HOME)/Library/Android/sdk
 export ANDROID_HOME
@@ -12,12 +12,15 @@ ANDROID_IMAGE ?= system-images;android-35;google_apis;arm64-v8a
 GRADLE_JAVA_HOME ?= $(or $(shell /usr/libexec/java_home -v 21 2>/dev/null),$(JAVA_HOME))
 GRADLE = JAVA_HOME="$(GRADLE_JAVA_HOME)" ./gradlew
 SEAT ?= 2
+GAME ?= bank-or-roll
+GAME_VERSION ?= 1.0.0
 VERSION_CODE ?= 1
 VERSION_NAME ?= 0.1.0
 
 help:
 	@printf '%s\n' \
 	  'make setup          Install web dependencies' \
+	  'make game-package   Build a signed playtest game (GAME and GAME_VERSION)' \
 	  'make web            Start the web development server' \
 	  'make preview        Play all seats on the laptop at http://127.0.0.1:4174' \
 	  'make preview-usb    Also open Android guest in browser (SEAT=2 by default)' \
@@ -36,6 +39,12 @@ help:
 setup:
 	npm ci --prefix web
 
+game-signing:
+	node web/packages/package-game.mjs --key-only
+
+game-package:
+	node web/packages/package-game.mjs "$(GAME)" "$(GAME_VERSION)"
+
 web:
 	npm run dev --prefix web
 
@@ -51,14 +60,14 @@ web-build:
 web-sync: web-build
 	cd web && npx cap sync android
 
-android-build: web-sync
+android-build: game-signing web-sync
 	$(GRADLE) :app:assembleDebug
 
-android-playtest: web-sync
+android-playtest: game-signing web-sync
 	$(GRADLE) :app:assembleDebug -PappVersionCode=$(VERSION_CODE) -PappVersionName=$(VERSION_NAME)
 	JAVA_HOME="$(GRADLE_JAVA_HOME)" "$(ANDROID_HOME)/build-tools/35.0.0/apksigner" verify --verbose --print-certs app/build/outputs/apk/debug/app-debug.apk
 
-android: web-sync
+android: game-signing web-sync
 	$(GRADLE) :app:installDebug
 	"$(ADB)" shell am start -n com.hereplay.app/.MainActivity
 
@@ -69,7 +78,7 @@ android-sdk:
 android-avd:
 	JAVA_HOME="$(GRADLE_JAVA_HOME)" "$(AVDMANAGER)" create avd -n "$(AVD_NAME)" -k "$(ANDROID_IMAGE)" -d pixel_2
 
-emulator: web-sync
+emulator: game-signing web-sync
 	ADB="$(ADB)" EMULATOR="$(EMULATOR)" AVD_NAME="$(AVD_NAME)" GRADLE_JAVA_HOME="$(GRADLE_JAVA_HOME)" ./scripts/android-emulator.sh
 
 ios:

@@ -30,6 +30,15 @@ The preview runs trusted local TypeScript in Node and serves only a bundled rend
 
 Create `web/src/games/<id>/preview.ts` with a default export implementing [PreviewGame](web/src/games/preview.ts). The preview discovers it automatically. See [Bank or roll](web/src/games/bank-or-roll/preview.ts) for a working adapter. Keep private state in the match, emit [screen components](web/src/platform/screens/screen.ts) from `screen(seat)`, and validate the chosen action in `act(seat, action)`. Adapter indices start at zero. Player labels and the `SEAT` option start at one. Run `npm test --prefix web` and `make web-build` to check changes.
 
+## Install a game package on the Android host
+
+1. Run `make game-package` to build `build/game-packages/bank-or-roll-1.0.0.hereplay`. Run `make android-playtest VERSION_CODE=10 VERSION_NAME=0.5.0` and install that APK once if your phone still has an older playtest build. Both commands share the local test publisher key in `.hereplay-test/`. Retain that directory while updating games on a build that trusts it.
+2. Transfer the package file to Android Downloads. With USB debugging, `adb push build/game-packages/bank-or-roll-1.0.0.hereplay /sdcard/Download/` copies it. Open **Game library**, select **Import game package**, choose the file, and select **Add test ownership and install**.
+3. Select **Play offline**, with one or more players. For pass-and-play, choose a seat and select **Show player screen** after handing over the phone.
+4. Run `make game-package GAME_VERSION=1.1.0` to build an update. Transfer and import the new file, then select **Install owned edition**. You can edit the game rules before building the update. Keep the same host and guest builds.
+
+The playtest library uses local test ownership and accepts signed single-module packages. Android 8 or later and a WebView that supports JavaScript sandbox limits are required for package play. The bundled Bank or Roll and counter still run through their existing screens. Package play currently covers solo and pass-and-play. The catalogue, store purchases, saved matches and connected play for packaged games are planned.
+
 ## Build
 
 From a clean checkout, run `make setup` and `make android-build` to build the Android shell and bundle the web assets. Run `./gradlew :shared:allTests` for shared tests. On a Mac with Xcode, `./gradlew :shared:compileKotlinIosSimulatorArm64` checks the simulator target. Gradle downloads its distribution and dependencies on first use.

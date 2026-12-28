@@ -250,3 +250,6 @@ app/src/main/res/xml/config.xml
 app/capacitor.build.gradle
 capacitor.settings.gradle
 capacitor-cordova-android-plugins/
+
+# Publisher key for local game package playtests
+.hereplay-test/

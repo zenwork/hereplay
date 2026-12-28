@@ -42,13 +42,15 @@ Keep the existing local game playable while introducing the new boundaries. The 
 |---|---|---|
 | 1 · Android baseline | Keep the signed Bank or roll build and developer preview as the reference. | Verify solo, three-seat pass-and-play, reboot and an in-place app update on Android. |
 | 2 · Generic guest and local connection | Replace the browser pilot with an installed guest. Send a synthetic counter screen over an invitation-authenticated channel. Start with Android, then add the iPhone guest. | Both apps render the same schema offline. Verify host identity, seat isolation, reconnect and cleanup on two Android host models. Run the capacity test in section 5. |
-| 3 · Independent game delivery | Split Bank or roll into a host package and generic screens. Build a restricted host runtime, test catalogue, local ownership check and atomic installer. | Install the game and an included update without rebuilding either app. Disconnect, reboot and play. Reject invalid packages and preserve the previous working version. |
+| 3 · Independent game delivery | Split Bank or roll into a host package and generic screens. The first Android playtest imports signed packages and records test ownership. The test catalogue is next. | Install the game and an included update without rebuilding either app. Disconnect, reboot and play. Reject invalid packages and preserve the previous working version. |
 | 4 · Second game and connected play | Add Unique bid through the catalogue. Use the same session for both games, including lobby, approval, actions, resync and rematch. | An unchanged guest plays both games. Inspect every seat’s messages. Verify simultaneous bids, duplicate rejection and reconnect on mixed phones. |
 | 5 · Pause, resume and editions | Add durable host saves, exact package retention, one-tap pause and a rejoin lobby. Simulate a new paid major edition. | Pass section 7. Resume old matches after updates. Decline the new edition, play the old one, then acquire the new one and play both offline. |
 | 6 · Independent playtests | Observe new groups. Measure first installation separately from repeat joins. | Document supported devices, capacity, setup time, privacy concerns and effort to add a third game. |
 | Before paid release | Replace test purchases with store purchases and restoration. Review package execution, privacy and distribution rules. | Verify one-time charges, interrupted downloads, restoration and offline cold starts with store test accounts. |
 
 The host and guest must remain on the same app builds throughout the game delivery tests. App installation and platform upgrade tests are separate.
+
+The Android playtest installed and ran Bank or Roll 1.0.0 and 1.1.0 on the same OPPO build. It rejected a damaged module and kept 1.1.0 available. An Android emulator reopened and played 1.1.0 after reboot with no default network.
 
 ### Project setup and Android acceptance checklist
 
