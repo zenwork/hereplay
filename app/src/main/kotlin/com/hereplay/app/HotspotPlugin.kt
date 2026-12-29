@@ -30,6 +30,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
 @CapacitorPlugin(name = "HotspotPilot", permissions = [
@@ -70,54 +71,61 @@ class HotspotPlugin : Plugin() {
     private fun startHosting(call: PluginCall, mode: String) {
         scope.launch {
             try {
-                val details = mutex.withLock {
-                    check(coordinator == null) { "End the current hosting session first." }
-                    val address = call.getString("address")
-                    val interfaceName = call.getString("interfaceName")
+                mutex.withLock {
+                    check(coordinator == null) { "Close the current network first." }
+                    val resume = call.getBoolean("resume") == true
+                    check(resume == (server != null)) {
+                        if (resume) "The game has ended." else "End the current hosting session first."
+                    }
+
+                    val selected = if (mode == "existing") {
+                        val address = checkNotNull(call.getString("address"))
+                        val name = checkNotNull(call.getString("interfaceName"))
+                        NetworkAddress(name, address)
+                    } else null
                     lateinit var current: HostingCoordinator
-                    val network = if (mode == "existing") {
-                        check(!address.isNullOrBlank() && !interfaceName.isNullOrBlank()) { "Select the hotspot's local address first." }
-                        ExistingNetwork(NetworkAddress(interfaceName, address))
-                    } else AndroidLocalNetwork(context) {
-                        scope.launch {
-                            mutex.withLock {
-                                if (coordinator === current) {
-                                    try { current.stop() } catch (_: Exception) { /* Still notify the UI. */ } finally {
-                                        coordinator = null
-                                        server = null
-                                        notifyListeners("lost", JSObject())
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    val gameId = checkNotNull(call.getString("gameId")) { "Select a game to host." }
-                    val library = bridge.getPlugin("GameLibrary").instance as GameLibraryPlugin
-                    val edition = checkNotNull(call.getInt("edition"))
-                    val players = checkNotNull(call.getInt("players"))
-                    val game = library.prepareHostedGame(gameId, edition, players)
-                    lateinit var session: SecureSessionServer
-                    session = SecureSessionServer(game) { state ->
-                        scope.launch { if (server === session) notifyListeners("table", JSObject(state)) }
-                    }
+                    val network = if (selected != null) ExistingNetwork(selected)
+                    else AndroidLocalNetwork(context) { scope.launch { loseNetwork(current) } }
+
+                    val session = server ?: prepareGame(call)
                     server = session
-                    current = HostingCoordinator(network, session)
+                    current = HostingCoordinator(network, session.transport)
                     coordinator = current
                     try {
-                        val result = withTimeout(20_000) { current.start() }
-                        if (mode == "existing") monitorNetwork(current, NetworkAddress(interfaceName!!, address!!))
-                        result
+                        val details = withTimeout(20_000) { current.start() }
+                        monitorNetwork(current, selected, details.network.address)
+                        call.resolve(JSObject().put("ssid", details.network.ssid)
+                            .put("passphrase", details.network.passphrase)
+                            .put("invitation", session.invitation()).put("table", JSObject(session.hostState())))
+                    } catch (failure: Throwable) {
+                        coordinator = null
+                        if (!resume) server = null
+                        try {
+                            withContext(NonCancellable) {
+                                try { current.stop() } finally { if (!resume) session.stop() }
+                            }
+                        } catch (cleanup: Throwable) { failure.addSuppressed(cleanup) }
+                        throw failure
                     }
-                    catch (error: Throwable) { coordinator = null; server = null; throw error }
                 }
-                val session = checkNotNull(server) { "The Wi-Fi connection stopped." }
-                call.resolve(JSObject().put("ssid", details.network.ssid).put("passphrase", details.network.passphrase)
-                    .put("invitation", session.invitation()).put("table", JSObject(session.hostState())))
             } catch (error: TimeoutCancellationException) {
                 call.reject("Hotspot startup timed out. Try again.")
             } catch (error: Exception) { call.reject(error.message ?: "Could not start hosting.") }
         }
     }
+    private suspend fun prepareGame(call: PluginCall): SecureSessionServer {
+        val gameId = checkNotNull(call.getString("gameId")) { "Select a game to host." }
+        val edition = checkNotNull(call.getInt("edition"))
+        val players = checkNotNull(call.getInt("players"))
+        val library = bridge.getPlugin("GameLibrary").instance as GameLibraryPlugin
+        val game = library.prepareHostedGame(gameId, edition, players)
+        lateinit var session: SecureSessionServer
+        session = SecureSessionServer(game) { state ->
+            scope.launch { if (server === session) notifyListeners("table", JSObject(state)) }
+        }
+        return session
+    }
+
     @PluginMethod fun act(call: PluginCall) {
         server?.act(call.getString("action").orEmpty(), call.getInt("revision") ?: -1)
         call.resolve()
@@ -133,33 +141,38 @@ class HotspotPlugin : Plugin() {
         call.resolve()
     }
     @PluginMethod fun rejectGuest(call: PluginCall) { server?.reject(call.getString("code").orEmpty()); call.resolve() }
-    private fun monitorNetwork(current: HostingCoordinator, address: NetworkAddress) {
+    private fun monitorNetwork(current: HostingCoordinator, selected: NetworkAddress?, address: String) {
         networkMonitor?.cancel()
         networkMonitor = scope.launch {
-            while (isActive) {
+            while (isActive && coordinator === current) {
                 delay(2000)
-                val available = try { address in WifiAddresses.list() } catch (_: Exception) { false }
+                val networks = try { WifiAddresses.list() } catch (_: Exception) { continue }
+                val available = if (selected != null) selected in networks else networks.any { it.address == address }
                 if (!available) {
-                    mutex.withLock {
-                        if (coordinator === current) {
-                            try { current.stop() } catch (_: Exception) { /* Still notify the UI. */ } finally {
-                                coordinator = null
-                                server = null
-                                notifyListeners("lost", JSObject())
-                            }
-                        }
-                    }
+                    loseNetwork(current)
                     break
                 }
             }
         }
     }
+
+    private suspend fun loseNetwork(current: HostingCoordinator) = mutex.withLock {
+        if (coordinator !== current) return@withLock
+        coordinator = null
+        try { current.stop() } catch (_: Exception) { /* Still notify the host. */ }
+        finally { notifyListeners("lost", JSObject()) }
+    }
+
     private suspend fun stopHosting() = mutex.withLock {
         networkMonitor?.cancel()
         networkMonitor = null
         val current = coordinator
-        try { current?.stop() } finally { coordinator = null; server = null }
+        val session = server
+        coordinator = null
+        server = null
+        try { current?.stop() } finally { session?.stop() }
     }
+
     @PluginMethod fun stop(call: PluginCall) {
         scope.launch { try { stopHosting(); call.resolve() } catch (error: Exception) { call.reject(error.message ?: "Could not stop hosting.") } }
     }

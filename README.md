@@ -84,7 +84,7 @@ To add a game, implement its rules and a `GameModule` that mounts its UI into th
 1. Share your personal hotspot or an existing Wi-Fi network. On Android, choose an installed game from **Games**, set the number of players and tap **Host game**. The lobby opens directly when the phone has one usable Wi-Fi address. Use **Change network** to create a temporary hotspot if needed.
 2. Guests join that same Wi-Fi network. On Android, choose **Join game**. On iPhone, open here-play. Tap **Scan invitation** and point the camera at the host's game QR. A copied invitation also works.
 3. The guest shows an approval code. Check the code on the host and approve it. **Approve and start** seats the final guest and begins the game.
-4. If a guest leaves the app temporarily, **Reconnect** restores their seat. **End game** closes the session. The personal hotspot stays on. Matches are kept in memory.
+4. If Wi-Fi drops during play, the match pauses. Once the host has Wi-Fi again, tap **Restore connection**. Guests join the same network and use **Reconnect**. If that fails, use **Use updated invitation** with the QR shown on the host. **End game** closes the session. The personal hotspot stays on. Matches are kept in memory.
 
 The [connectivity spec](specs/connectivity.md) lists checks for offline operation, a second host model, mixed Android and iPhone guests and the target of ten phones.
 

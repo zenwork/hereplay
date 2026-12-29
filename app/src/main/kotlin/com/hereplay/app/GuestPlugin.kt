@@ -54,7 +54,8 @@ class GuestPlugin : Plugin() {
         val connection = client
         if (connection == null) call.reject("Scan a new invitation.")
         else try {
-            connection.connect()
+            val updated = call.getString("invitation")
+            if (updated == null) connection.connect() else connection.reconnectAt(updated)
             call.resolve()
         } catch (error: Exception) {
             call.reject(error.message ?: "Connect to the host’s Wi-Fi hotspot.")

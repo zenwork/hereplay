@@ -134,6 +134,22 @@ final class GuestSession: ObservableObject {
         }
     }
 
+    func reconnect(using text: String) {
+        guard let invitation else { return }
+        do {
+            let updated = try Invitation(text)
+            guard updated.matchesHost(of: invitation) else {
+                phase = .disconnected("This invitation is for a different game. Ask the host for the updated invitation.")
+                return
+            }
+            disconnect("Reconnecting…")
+            self.invitation = updated
+            reconnect()
+        } catch {
+            phase = .disconnected(GuestProtocolError.invitation.localizedDescription)
+        }
+    }
+
     func act(_ action: String) {
         guard let socket, case let .playing(screen) = phase, screen.components.contains(where: {
             if case .button(_, action: let offered) = $0 { return offered == action }

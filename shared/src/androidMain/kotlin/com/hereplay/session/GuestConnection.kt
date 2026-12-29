@@ -12,19 +12,15 @@ import java.net.Proxy
 import java.util.concurrent.TimeUnit
 import javax.net.SocketFactory
 
-/** A client exists only for one scanned invitation. Its trust anchor never leaves this client. */
+/** A client keeps one match identity even if the host moves to another local address. */
 class GuestConnection internal constructor(
-    private val invitation: Invitation,
+    private var invitation: Invitation,
     private val socketFactory: ((String) -> SocketFactory)?,
     private val onEvent: (String) -> Unit,
 ) {
     constructor(raw: String, socketFactory: (String) -> SocketFactory, onEvent: (String) -> Unit) :
         this(Invitation.parse(raw.trim()), socketFactory, onEvent)
-    private val trust = HandshakeCertificates.Builder().addTrustedCertificate(invitation.certificate).build()
     private val client = OkHttpClient.Builder()
-        .sslSocketFactory(trust.sslSocketFactory(), trust.trustManager)
-        .certificatePinner(CertificatePinner.Builder()
-            .add(invitation.address, CertificatePinner.pin(invitation.certificate)).build())
         .proxy(Proxy.NO_PROXY)
         .followRedirects(false)
         .followSslRedirects(false)
@@ -36,8 +32,24 @@ class GuestConnection internal constructor(
 
     @Synchronized fun connect() {
         if (socket != null) return
-        val networkClient = socketFactory?.let { client.newBuilder().socketFactory(it(invitation.address)).build() } ?: client
-        socket = networkClient.newWebSocket(Request.Builder().url(invitation.url).build(), listener)
+        val trust = HandshakeCertificates.Builder().addTrustedCertificate(invitation.certificate).build()
+        val builder = client.newBuilder().sslSocketFactory(trust.sslSocketFactory(), trust.trustManager)
+            .certificatePinner(CertificatePinner.Builder()
+                .add(invitation.address, CertificatePinner.pin(invitation.certificate)).build())
+        socketFactory?.let { builder.socketFactory(it(invitation.address)) }
+        socket = builder.build().newWebSocket(Request.Builder().url(invitation.url).build(), listener)
+    }
+
+    fun reconnectAt(raw: String) = reconnectAt(Invitation.parse(raw.trim()))
+
+    @Synchronized internal fun reconnectAt(updated: Invitation) {
+        check(updated.session == invitation.session &&
+            CertificatePinner.pin(updated.certificate) == CertificatePinner.pin(invitation.certificate)) {
+            "This invitation is for a different game. Ask the host for the updated invitation."
+        }
+        suspendConnection()
+        invitation = updated
+        connect()
     }
 
     @Synchronized fun action(id: String, revision: Int): Boolean =

@@ -17,7 +17,7 @@ type Game = { gameId: string; edition: number; players: number; title: string }
 
 interface Hosting {
   listNetworks(): Promise<{ networks: NetworkAddress[] }>
-  start(options: Network & { gameId: string; edition: number; players: number }): Promise<{
+  start(options: Network & { gameId: string; edition: number; players: number; resume?: boolean }): Promise<{
     ssid: string; passphrase: string; invitation: string; table: Table
   }>
   stop(): Promise<void>
@@ -35,6 +35,7 @@ const errorMessage = (error: unknown, fallback: string) => error instanceof Erro
 
 export function mountHosting(root: HTMLElement, game: Game, onClose: () => void): void {
   let active = false
+  let online = false
   let busy = false
   let lost = false
   let started = false
@@ -47,8 +48,10 @@ export function mountHosting(root: HTMLElement, game: Game, onClose: () => void)
   status.setAttribute('role', 'status')
   const panel = document.createElement('div')
   panel.className = 'actions'
+  const networkControls = document.createElement('div')
+  networkControls.className = 'actions'
   const gameTitle = title(game.title)
-  content.append(gameTitle, status, panel)
+  content.append(gameTitle, status, networkControls, panel)
 
   async function clearListeners() {
     const previous = listeners
@@ -78,7 +81,7 @@ export function mountHosting(root: HTMLElement, game: Game, onClose: () => void)
   }
 
   function showNetworks(networks: NetworkAddress[], retry?: Network) {
-    panel.replaceChildren()
+    networkControls.replaceChildren()
     if (networks.length > 1) {
       const form = document.createElement('form')
       const label = document.createElement('label')
@@ -99,11 +102,11 @@ export function mountHosting(root: HTMLElement, game: Game, onClose: () => void)
         const network = select.value && networks[Number(select.value)]
         if (network) void open({ mode: 'existing', ...network })
       }
-      panel.append(form)
+      networkControls.append(form)
     } else if (retry) {
-      panel.append(button('Try again', () => { void open(retry) }, 'primary'))
+      networkControls.append(button('Try again', () => { void (active ? findNetwork() : open(retry)) }, 'primary'))
     } else {
-      panel.append(
+      networkControls.append(
         paragraph('Turn on your personal hotspot or connect to Wi-Fi, then try again.'),
         button('Try again', () => { void findNetwork() }, 'primary'),
       )
@@ -115,7 +118,7 @@ export function mountHosting(root: HTMLElement, game: Game, onClose: () => void)
       paragraph('Create a temporary Wi-Fi network if you don’t have one to share. Guests may need to choose Stay connected.'),
       button('Create a temporary hotspot', () => { void open({ mode: 'offline' }) }),
     )
-    panel.append(options)
+    networkControls.append(options)
   }
 
   async function changeNetwork(current: Network) {
@@ -125,6 +128,7 @@ export function mountHosting(root: HTMLElement, game: Game, onClose: () => void)
     try {
       await hotspot.stop()
       active = false
+      online = false
       await clearListeners()
     } catch (error) {
       status.textContent = errorMessage(error, 'Could not change networks.')
@@ -140,10 +144,10 @@ export function mountHosting(root: HTMLElement, game: Game, onClose: () => void)
     if (busy) return
     setBusy(true)
     status.textContent = 'Checking Wi-Fi…'
-    panel.replaceChildren()
+    networkControls.replaceChildren()
     try {
       const { networks } = await hotspot.listNetworks()
-      status.textContent = ''
+      status.textContent = active ? 'Your game is paused while the connection is unavailable.' : ''
       setBusy(false)
       if (networks.length === 1) await open({ mode: 'existing', ...networks[0] })
       else showNetworks(networks)
@@ -156,60 +160,75 @@ export function mountHosting(root: HTMLElement, game: Game, onClose: () => void)
   }
 
   async function open(network: Network) {
-    if (busy || active) return
+    if (busy || online) return
+    const resume = active
     setBusy(true)
     lost = false
-    latest = undefined
-    panel.replaceChildren()
-    status.textContent = 'Opening the lobby…'
+    if (!resume) {
+      latest = undefined
+      panel.replaceChildren()
+    }
+    networkControls.replaceChildren()
+    status.textContent = resume ? 'Restoring the connection…' : 'Opening the lobby…'
     try {
-      listeners.push(await hotspot.addListener('table', table => {
-        latest = table
-        displayTable?.(table)
-      }))
-      listeners.push(await hotspot.addListener('lost', () => {
-        lost = true
-        active = false
-        started = false
-        gameTitle.hidden = false
-        back.textContent = 'Games'
-        delete shell.dataset.theme
-        status.textContent = 'The network went away. Start again when Wi-Fi is available.'
-        displayTable = undefined
-        void clearListeners()
-        panel.replaceChildren(button('Start again', () => { void findNetwork() }, 'primary'))
-      }))
-      const details = await hotspot.start({ ...network, gameId: game.gameId, edition: game.edition, players: game.players })
-      if (lost) throw new Error('The network went away.')
+      if (!listeners.length) {
+        listeners.push(await hotspot.addListener('table', table => {
+          latest = table
+          displayTable?.(table)
+        }))
+        listeners.push(await hotspot.addListener('lost', () => {
+          lost = true
+          online = false
+          if (latest) displayTable?.(latest)
+          status.textContent = 'The connection dropped. Your game is paused.'
+          networkControls.replaceChildren(button('Restore connection', () => { void findNetwork() }, 'primary'))
+        }))
+      }
+      const previousTable = latest
+      const details = await hotspot.start({
+        ...network, gameId: game.gameId, edition: game.edition, players: game.players, ...(resume ? { resume } : {}),
+      })
       active = true
+      if (latest === previousTable || (latest && latest.revision < details.table.revision)) latest = details.table
+      if (lost) return
       const codes = await Promise.all([
-        QRCode.toDataURL(details.invitation, { errorCorrectionLevel: 'L', width: 360 }),
+        QRCode.toDataURL(details.invitation, { errorCorrectionLevel: 'L', width: 360 }).catch(() => undefined),
         network.mode === 'offline'
-          ? QRCode.toDataURL(`WIFI:T:WPA;S:${escapeWifi(details.ssid)};P:${escapeWifi(details.passphrase)};;`, { width: 260 })
+          ? QRCode.toDataURL(`WIFI:T:WPA;S:${escapeWifi(details.ssid)};P:${escapeWifi(details.passphrase)};;`, { width: 260 }).catch(() => undefined)
           : undefined,
       ])
-      if (lost) throw new Error('The network went away.')
+      if (lost) return
+      online = true
       const invitation = document.createElement('section')
       invitation.className = 'actions invite'
       invitation.classList.toggle('invite--existing', network.mode === 'existing')
-      if (codes[1]) {
+      if (network.mode === 'offline') {
         const wifi = document.createElement('details')
         wifi.open = true
         const summary = document.createElement('summary')
         summary.textContent = '1. Join ' + details.ssid
-        const qr = document.createElement('img')
-        qr.src = codes[1]
-        qr.alt = 'Wi-Fi QR code'
-        wifi.append(summary, qr, paragraph('Password: ' + details.passphrase),
+        wifi.append(summary)
+        if (codes[1]) {
+          const qr = document.createElement('img')
+          qr.src = codes[1]
+          qr.alt = 'Wi-Fi QR code'
+          wifi.append(qr)
+        }
+        wifi.append(paragraph('Password: ' + details.passphrase),
           paragraph('If asked, choose to stay connected without internet.'))
         invitation.append(wifi)
       }
-      invitation.append(title(codes[1] ? '2. Scan to join the game' : 'Invite players', 'h2'))
+      invitation.append(title(resume && started ? 'Reconnect players'
+        : network.mode === 'offline' ? '2. Join the game' : 'Invite players', 'h2'))
       invitation.append(paragraph('Use the same Wi-Fi as the host, even with mobile data on.'))
-      const qr = document.createElement('img')
-      qr.src = codes[0]
-      qr.className = 'game-invitation'
-      qr.alt = 'Game invitation QR code'
+      if (resume && started) invitation.append(paragraph('Tap Reconnect on each guest device. If that fails, use the updated invitation.'))
+      if (codes[0]) {
+        const qr = document.createElement('img')
+        qr.src = codes[0]
+        qr.className = 'game-invitation'
+        qr.alt = 'Game invitation QR code'
+        invitation.append(qr)
+      }
       const copy = button('Copy invitation', () => {
         void (async () => {
           try {
@@ -225,14 +244,14 @@ export function mountHosting(root: HTMLElement, game: Game, onClose: () => void)
         network.mode === 'existing' ? 'Create a temporary hotspot' : 'Use existing Wi-Fi',
         () => { void changeNetwork(network) },
       ))
-      invitation.append(qr, copy, networkOptions)
+      invitation.append(copy, networkOptions)
       const requests = document.createElement('div')
       requests.className = 'actions'
       const roster = paragraph('', 'type-label')
       const screen = document.createElement('div')
       roster.setAttribute('role', 'status')
       status.textContent = ''
-      panel.append(roster, requests, invitation, screen)
+      panel.replaceChildren(roster, requests, invitation, screen)
 
       const perform = (operation: Promise<void>) => {
         status.textContent = ''
@@ -242,15 +261,16 @@ export function mountHosting(root: HTMLElement, game: Game, onClose: () => void)
       displayTable = table => {
         const firstPlay = table.started && !started
         started = table.started
-        gameTitle.hidden = started
+        gameTitle.hidden = started && online
         if (started) shell.dataset.theme = 'yellow'
         back.textContent = started ? 'End game' : 'Games'
-        invitation.hidden = started
+        invitation.hidden = !online || (started && (!resume || table.connected === table.players))
+        networkOptions.hidden = started
         roster.textContent = !started || table.connected < table.players ? table.connected + ' of ' + table.players + ' joined' : ''
         const newRequest = table.pending.some(code => !shownCodes.has(code))
         shownCodes = new Set(table.pending)
         requests.replaceChildren()
-        if (!started) {
+        if (!started && online) {
           for (const code of table.pending) {
             const finalGuest = table.connected + 1 === table.players
             const request = document.createElement('section')
@@ -268,7 +288,7 @@ export function mountHosting(root: HTMLElement, game: Game, onClose: () => void)
           }
         }
         screen.replaceChildren()
-        if (started) {
+        if (started && online) {
           try {
             validateScreen(table.screen)
             renderScreen(screen, table.screen, action => perform(hotspot.act({ action, revision: table.revision })))
@@ -281,12 +301,12 @@ export function mountHosting(root: HTMLElement, game: Game, onClose: () => void)
       }
       displayTable(latest ?? details.table)
     } catch (error) {
-      if (active) {
-        try { await hotspot.stop(); active = false }
+      if (!resume && active) {
+        try { await hotspot.stop(); active = false; online = false }
         catch { /* Keep the session in scope so Back can retry cleanup. */ }
       }
-      await clearListeners()
-      status.textContent = errorMessage(error, 'Could not open the lobby.')
+      if (!resume) await clearListeners()
+      status.textContent = errorMessage(error, resume ? 'Your game is paused. Could not restore the connection.' : 'Could not open the lobby.')
       showNetworks([], network)
     } finally {
       setBusy(false)

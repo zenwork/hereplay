@@ -18,6 +18,7 @@ enum GuestProtocolError: LocalizedError {
 struct Invitation {
     let url: URL
     let address: String
+    let sessionID: String
     let token: String
     let certificate: SecCertificate
 
@@ -34,8 +35,19 @@ struct Invitation {
         else { throw GuestProtocolError.invitation }
         self.url = url
         self.address = fields[2]
+        self.sessionID = fields[4]
         self.token = fields[5]
         self.certificate = certificate
+    }
+
+    func matchesHost(of previous: Invitation) -> Bool {
+        guard sessionID == previous.sessionID,
+              let oldKey = SecCertificateCopyKey(previous.certificate),
+              let newKey = SecCertificateCopyKey(certificate),
+              let oldData = SecKeyCopyExternalRepresentation(oldKey, nil),
+              let newData = SecKeyCopyExternalRepresentation(newKey, nil)
+        else { return false }
+        return oldData == newData
     }
 
     private static func isLocalIPv4(_ value: String) -> Bool {

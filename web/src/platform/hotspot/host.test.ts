@@ -97,4 +97,27 @@ describe('hosting a game', () => {
     control(root, 'Try again').click()
     await vi.waitFor(() => expect(root.querySelector('.game-invitation')).toBeTruthy())
   })
+
+  it('keeps a started game open and restores its connection after a network loss', async () => {
+    const { root } = mount()
+    await vi.waitFor(() => expect(root.querySelector('.game-invitation')).toBeTruthy())
+    const onTable = mocks.addListener.mock.calls.find(([event]) => event === 'table')?.[1]
+    const onLost = mocks.addListener.mock.calls.find(([event]) => event === 'lost')?.[1]
+    const playing = { ...lobby, started: true, connected: 2, revision: 2 }
+    onTable(playing)
+    onLost()
+    expect(root.textContent).toContain('Your game is paused.')
+    expect(control(root, 'End game')).toBeTruthy()
+    expect(mocks.stop).not.toHaveBeenCalled()
+    const replacement = { interfaceName: 'wlan0', address: '192.168.0.2' }
+    mocks.listNetworks.mockResolvedValue({ networks: [replacement] })
+    mocks.start.mockResolvedValue({ ssid: '', passphrase: '', invitation: 'new-endpoint', table: { ...playing, connected: 1, revision: 3 } })
+    control(root, 'Restore connection').click()
+    await vi.waitFor(() => expect(root.textContent).toContain('Reconnect players'))
+    expect(mocks.start).toHaveBeenLastCalledWith(expect.objectContaining({ ...replacement, resume: true }))
+    expect(root.querySelector('.invite')).toHaveProperty('hidden', false)
+    onTable({ ...playing, revision: 4 })
+    expect(root.querySelector('.invite')).toHaveProperty('hidden', true)
+    expect(control(root, 'End game')).toBeTruthy()
+  })
 })

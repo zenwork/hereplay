@@ -15,6 +15,7 @@ import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
 import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
 import java.math.BigInteger
+import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
@@ -69,10 +70,10 @@ internal class Invitation(
     }
 }
 
-internal fun sessionCertificate(address: String): HeldCertificate {
-    val generator = KeyPairGenerator.getInstance("EC")
-    generator.initialize(ECGenParameterSpec("secp256r1"))
-    val keys = generator.generateKeyPair()
+internal fun sessionCertificate(address: String, keys: KeyPair = KeyPairGenerator.getInstance("EC").run {
+    initialize(ECGenParameterSpec("secp256r1"))
+    generateKeyPair()
+}): HeldCertificate {
     val name = X500Name("CN=Hereplay Session")
     val now = System.currentTimeMillis()
     val certificate = JcaX509v3CertificateBuilder(

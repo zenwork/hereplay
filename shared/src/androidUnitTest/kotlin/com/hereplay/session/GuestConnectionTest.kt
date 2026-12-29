@@ -6,6 +6,8 @@ import kotlinx.coroutines.withTimeout
 import okhttp3.tls.decodeCertificatePem
 import okio.ByteString.Companion.decodeBase64
 import org.json.JSONObject
+import java.net.InetSocketAddress
+import java.net.ServerSocket
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -189,6 +191,78 @@ class GuestConnectionTest {
             guest.leave()
             host.stop()
         }
+    }
+
+    @Test fun networkLossPreservesTheMatchAndSeatsEvenWhenTheEndpointChanges() = runBlocking {
+        var moves = 0
+        var closes = 0
+        val address = "127.0.0.1"
+        val game = object : SessionGame {
+            override val title = "Recovery test"
+            override val usesLobby = true
+            override val initialScreens = views()
+
+            private fun views() = List(2) { seat ->
+                seatMessage(title, seat + 1, "Moves played: $moves").also { screen ->
+                    screen.getJSONArray("components").put(JSONObject()
+                        .put("type", "button").put("label", "Play").put("action", "play"))
+                }
+            }
+
+            override suspend fun move(seat: Int, action: String): List<JSONObject> {
+                moves++
+                return views()
+            }
+
+            override suspend fun close() { closes++ }
+        }
+        val host = SecureSessionServer(game) {}
+        val port = host.transport.start(address)
+        val original = testInvitation(host.invitation())
+        val events = LinkedBlockingQueue<JSONObject>()
+        val guest = GuestConnection(original, null) { events.add(JSONObject(it)) }
+        fun awaitMessage() = checkNotNull(events.poll(5, SECONDS))
+        try {
+            guest.connect()
+            host.approve(awaitMessage().getString("code"), startWhenReady = true)
+            guest.action("play", awaitMessage().getInt("revision"))
+            assertTrue(awaitMessage().toString().contains("Moves played: 1"))
+
+            host.transport.stop()
+            assertEquals("disconnected", awaitMessage().getString("type"))
+            val paused = JSONObject(host.hostState())
+            assertTrue(paused.getBoolean("started"))
+            assertEquals(1, paused.getInt("connected"))
+            assertFalse(paused.getJSONObject("screen").toString().contains("button"))
+            assertEquals(0, closes)
+
+            assertEquals(port, host.transport.start(address))
+            guest.connect()
+            assertTrue(awaitMessage().toString().contains("Moves played: 1"))
+
+            host.transport.stop()
+            assertEquals("disconnected", awaitMessage().getString("type"))
+            ServerSocket().use { occupied ->
+                occupied.reuseAddress = true
+                occupied.bind(InetSocketAddress(address, port))
+                assertTrue(host.transport.start(address) != port)
+            }
+            val updated = testInvitation(host.invitation())
+            val unrelated = Invitation(updated.address, updated.port, updated.session, updated.token,
+                sessionCertificate(address).certificate)
+            assertFailsWith<IllegalStateException> { guest.reconnectAt(unrelated) }
+            guest.reconnectAt(updated)
+            val resumed = awaitMessage()
+            assertEquals("screen", resumed.getString("type"))
+            assertTrue(resumed.toString().contains("You are Player 2"))
+            assertTrue(resumed.toString().contains("Moves played: 1"))
+            guest.action("play", resumed.getInt("revision"))
+            assertTrue(awaitMessage().toString().contains("Moves played: 2"))
+        } finally {
+            guest.leave()
+            host.stop()
+        }
+        assertEquals(1, closes)
     }
 
     private fun testInvitation(encoded: String): Invitation {

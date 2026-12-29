@@ -5,7 +5,7 @@ import { renderScreen, validateScreen } from '../screens/screen'
 interface GuestSession {
   scan(): Promise<{ invitation?: string }>
   join(data: { invitation: string }): Promise<void>
-  reconnect(): Promise<void>
+  reconnect(data?: { invitation: string }): Promise<void>
   action(data: { action: string; revision: number }): Promise<void>
   leave(): Promise<void>
   addListener(event: 'guest', listener: (event: GuestEvent) => void): Promise<PluginListenerHandle>
@@ -42,12 +42,14 @@ export function mountJoining(root: HTMLElement, onClose: () => void): void {
     panel.replaceChildren()
   }
 
-  async function run(operation: () => Promise<void>) {
+  async function run(operation: () => Promise<void>, recovering = false) {
     if (busy || closed) return
     busy = true
     try { await operation() }
     catch (error) {
-      showEntry(error instanceof Error ? error.message : 'Could not join the game.')
+      const message = error instanceof Error ? error.message : 'Could not connect to the game.'
+      if (recovering) showReconnect(message)
+      else showEntry(message)
     } finally { busy = false }
   }
 
@@ -55,14 +57,15 @@ export function mountJoining(root: HTMLElement, onClose: () => void): void {
     listener ??= await session.addListener('guest', update)
   }
 
-  function showEntry(error = '') {
+  function showEntry(error = '', recovering = false) {
     delete shell.dataset.theme
-    back.textContent = 'Games'
+    back.textContent = recovering ? 'Leave' : 'Games'
     notice.textContent = error
+    const connect = (invitation: string) => recovering ? reconnect(invitation) : join(invitation)
     const scan = button('Scan invitation', () => { void run(async () => {
       const { invitation } = await session.scan()
-      if (invitation) await join(invitation)
-    }) }, 'primary')
+      if (invitation) await connect(invitation)
+    }, recovering) }, 'primary')
     const paste = document.createElement('details')
     const details = document.createElement('summary')
     details.textContent = 'Use a copied invitation'
@@ -76,15 +79,20 @@ export function mountJoining(root: HTMLElement, onClose: () => void): void {
     input.spellcheck = false
     input.placeholder = 'Paste invitation'
     label.append(input)
-    const submit = button('Join', () => {}, 'primary')
+    const submit = button(recovering ? 'Reconnect' : 'Join', () => {}, 'primary')
     submit.type = 'submit'
     form.append(label, submit)
     form.onsubmit = event => {
       event.preventDefault()
-      void run(() => join(input.value.trim()))
+      void run(() => connect(input.value.trim()), recovering)
     }
     paste.append(details, form)
-    panel.replaceChildren(title('Join a game'), paragraph('Join the host’s Wi-Fi, then scan their game invitation.'), scan, paste)
+    panel.replaceChildren(
+      title(recovering ? 'Update invitation' : 'Join a game'),
+      paragraph(recovering ? 'Join the host’s Wi-Fi, then use their updated invitation.' : 'Join the host’s Wi-Fi, then scan their game invitation.'),
+      scan, paste,
+    )
+    if (recovering) panel.append(button('Back', () => showReconnect(''), 'text'))
   }
 
   async function join(invitation: string) {
@@ -92,6 +100,22 @@ export function mountJoining(root: HTMLElement, onClose: () => void): void {
     setJoining('Joining the game…')
     await session.join({ invitation })
     joined = true
+  }
+
+  async function reconnect(invitation?: string) {
+    setJoining('Reconnecting…')
+    if (invitation === undefined) await session.reconnect()
+    else await session.reconnect({ invitation })
+  }
+
+  function showReconnect(message: string) {
+    delete shell.dataset.theme
+    notice.textContent = message
+    back.textContent = 'Leave'
+    panel.replaceChildren(
+      button('Reconnect', () => { void run(() => reconnect(), true) }, 'primary'),
+      button('Use updated invitation', () => showEntry('', true), 'text'),
+    )
   }
 
   function update(event: GuestEvent) {
@@ -102,19 +126,7 @@ export function mountJoining(root: HTMLElement, onClose: () => void): void {
         panel.append(title('Waiting for approval'), paragraph('Show this code to the host.'), approvalCode(event.code))
         break
       case 'disconnected':
-        delete shell.dataset.theme
-        notice.textContent = event.message
-        panel.replaceChildren(
-          button('Reconnect', () => { void run(async () => {
-            setJoining('Reconnecting…')
-            await session.reconnect()
-          }) }, 'primary'),
-          button('Use a new invitation', () => { void run(async () => {
-            await session.leave()
-            joined = false
-            showEntry()
-          }) }, 'text'),
-        )
+        showReconnect(event.message)
         break
       case 'screen':
         if (document.hidden) return

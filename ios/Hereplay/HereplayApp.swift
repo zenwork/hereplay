@@ -63,7 +63,7 @@ private struct GuestView: View {
             NavigationStack {
                 InvitationScanner { invitation in
                     showScanner = false
-                    guest.join(invitation)
+                    useInvitation(invitation)
                 } failed: {
                     showScanner = false
                     scanError = "The camera is unavailable. Paste an invitation to join."
@@ -113,10 +113,14 @@ private struct GuestView: View {
                 .modifier(PanelModifier())
             if guest.canReconnect {
                 Button("Reconnect", action: guest.reconnect).buttonStyle(GameButtonStyle())
-                Button("Use a new invitation") { guest.leave() }
-                    .buttonStyle(.plain)
-                    .font(Design.Typeface.strong)
-                    .frame(minHeight: Design.Size.tapMin)
+                DisclosureGroup {
+                    invitationControls(updating: true)
+                        .padding(.top, Design.Size.space2)
+                } label: {
+                    Text("Use updated invitation")
+                        .font(Design.Typeface.strong)
+                        .frame(minHeight: Design.Size.tapMin)
+                }
             } else {
                 joinForm
             }
@@ -129,6 +133,13 @@ private struct GuestView: View {
                 .font(Design.Typeface.title)
                 .accessibilityAddTraits(.isHeader)
             Text("Join the host’s Wi-Fi, then use their invitation.")
+            invitationControls(updating: false)
+        }
+    }
+
+    private func invitationControls(updating: Bool) -> some View {
+        VStack(alignment: .leading, spacing: Design.Size.space3) {
+            if updating { Text("Join the host’s Wi-Fi, then use their updated invitation.") }
             if DataScannerViewController.isSupported {
                 Button("Scan invitation") { Task { await scan() } }.buttonStyle(GameButtonStyle())
             }
@@ -136,7 +147,7 @@ private struct GuestView: View {
             PasteButton(payloadType: String.self) { items in
                 guard let invitation = items.first else { return }
                 invitationText = ""
-                guest.join(invitation)
+                useInvitation(invitation)
             }
             .accessibilityLabel("Paste invitation")
             .controlSize(.large)
@@ -152,8 +163,8 @@ private struct GuestView: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .submitLabel(.join)
-                        .onSubmit(join)
-                    Button("Join", action: join)
+                        .onSubmit(submitInvitation)
+                    Button(updating ? "Reconnect" : "Join", action: submitInvitation)
                         .buttonStyle(GameButtonStyle(primary: false))
                         .disabled(invitationText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
@@ -166,10 +177,15 @@ private struct GuestView: View {
         }
     }
 
-    private func join() {
+    private func submitInvitation() {
         let text = invitationText
         invitationText = ""
-        guest.join(text)
+        useInvitation(text)
+    }
+
+    private func useInvitation(_ text: String) {
+        if guest.canReconnect { guest.reconnect(using: text) }
+        else { guest.join(text) }
     }
 
     private func scan() async {
